@@ -76,9 +76,9 @@ Cell state persists across cells; the last expression is echoed; DataFrames show
 
 ### Native libraries for `torch` and `cv2`
 
-The default build (what the gate uses) bundles libtorch and OpenCV. The **VS Code extension does not**, to keep it small (43 MB instead of 153 MB).
+The default build (what the gate uses) bundles libtorch and OpenCV. The **VS Code extension and the `pysharp` tool package do not**, to keep them small (extension 43 MB instead of 153 MB; tool about 33 MB instead of 431 MB, and only win-x64, linux-x64 and osx-arm64). `dotnet pack -p:PySharpBundleNatives=true` on `src/PySharp` keeps everything in the tool package.
 Install them once with `D:\Dev\Science\ScienceSharp\Install-Natives.ps1` (they go into the NuGet cache; `-Check` shows the state). TorchSharp finds libtorch there by
-itself; the PySharp kernel plugin gives OpenCvSharp a resolver for the cache. Without them, a cell that uses `torch` or `cv2` says what to run. OpenCV is Windows-only.
+itself; the PySharp kernel plugin gives OpenCvSharp a resolver for the cache. Without them, a cell (or `pysharp run`, which exits with 1) that uses `torch` or `cv2` says what to run. OpenCV is Windows-only.
 To build a plugin without the big natives yourself: `dotnet publish -p:PySharpExternalNatives=true` on `src/PySharp.JupyterSharp.Kernel`.
 
 ### In VS Code

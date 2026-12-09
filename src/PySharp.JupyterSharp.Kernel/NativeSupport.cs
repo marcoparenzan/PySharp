@@ -12,7 +12,7 @@ namespace PySharp.JupyterSharp.Kernel;
 public static class NativeSupport
 {
     public const string InstallHint =
-        "Install them once with ScienceSharp\\Install-Natives.ps1 (or the VS Code command \"ScienceSharp: Install Native Libraries\"), then restart the kernel.";
+        "Install them once with ScienceSharp\\Install-Natives.ps1 (or the VS Code command \"ScienceSharp: Install Native Libraries\"), then run it again (in a notebook, restart the kernel).";
 
     /// <summary>The NuGet cache that <c>Install-Natives.ps1</c> restores into: <c>NUGET_PACKAGES</c> when set, else <c>~/.nuget/packages</c>.</summary>
     public static string PackagesFolder =>
@@ -49,7 +49,7 @@ public static class NativeSupport
         if (component == "OpenCV" && !OperatingSystem.IsWindows())
             return "OpenCV is not available on this platform: the suite ships OpenCV natives for Windows only, so cv2 cannot run here."
                  + (first.Length > 0 ? $"\n(original error: {first})" : "");
-        return $"{component} is not installed on this machine. PySharp does not bundle libtorch (PyTorch) and OpenCV in the extension, to keep it small. {InstallHint}"
+        return $"{component} is not installed on this machine. PySharp does not bundle libtorch (PyTorch) and OpenCV, to keep the extension and the tool small. {InstallHint}"
              + (first.Length > 0 ? $"\n(original error: {first})" : "");
     }
 

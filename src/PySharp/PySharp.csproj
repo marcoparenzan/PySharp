@@ -16,6 +16,32 @@
   <ItemGroup>
     <PackageReference Include="Spectre.Console.Cli" Version="0.49.1" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Same helper as the notebook kernel: finds OpenCV in the NuGet cache and explains what to install when libtorch/OpenCV are missing. -->
+    <Compile Include="../PySharp.JupyterSharp.Kernel/NativeSupport.cs" Link="NativeSupport.cs" />
+  </ItemGroup>
+  <!-- The packed tool leaves out libtorch and OpenCV (about 77% of its size) and the platforms that are not supported (the suite is tested on win-x64;
+       linux-x64 and osx-arm64 are built). They are installed once into the NuGet cache by ScienceSharp/Install-Natives.ps1, which TorchSharp and
+       NativeSupport read. Set PySharpBundleNatives=true to keep everything in the package (about 430 MB). -->
+  <PropertyGroup>
+    <PySharpBundleNatives Condition="'$(PySharpBundleNatives)' == ''">false</PySharpBundleNatives>
+    <_PySharpKeepRids>;win-x64;linux-x64;osx-arm64;osx;unix;win;</_PySharpKeepRids>
+  </PropertyGroup>
+  <Target Name="SlimToolPackage" AfterTargets="Publish" Condition="'$(PySharpBundleNatives)' != 'true' and Exists('$(PublishDir)')">
+    <ItemGroup>
+      <_BigNative Include="$(PublishDir)**/torch_cpu.*" />
+      <_BigNative Include="$(PublishDir)**/libtorch_cpu.*" />
+      <_BigNative Include="$(PublishDir)**/libtorch_python.*" />
+      <_BigNative Include="$(PublishDir)**/OpenCvSharpExtern*" />
+      <_BigNative Include="$(PublishDir)**/opencv_videoio_ffmpeg*" />
+    </ItemGroup>
+    <Delete Files="@(_BigNative)" />
+    <ItemGroup Condition="Exists('$(PublishDir)runtimes')">
+      <_RidFolder Include="$([System.IO.Directory]::GetDirectories('$(PublishDir)runtimes'))" />
+    </ItemGroup>
+    <RemoveDir Directories="@(_RidFolder)" Condition="!$(_PySharpKeepRids.Contains(';%(Filename)%(Extension);'))" />
+    <Message Importance="high" Text="SlimToolPackage: left out libtorch/OpenCV and the unsupported platforms" />
+  </Target>
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net11.0</TargetFramework>
@@ -25,7 +51,7 @@
     <PackAsTool>true</PackAsTool>
     <ToolCommandName>pysharp</ToolCommandName>
     <PackageId>PySharp</PackageId>
-    <Version>2.5.1-net11-preview.10</Version>
+    <Version>2.5.1-net11-preview.11</Version>
     <Authors>Marco Parenzan</Authors>
     <Description>PySharp — interprete Python 3.x scritto in C#, come strumento da riga di comando.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>

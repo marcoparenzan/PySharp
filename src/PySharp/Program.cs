@@ -45,6 +45,7 @@ internal static class Host
 
     public static PyEngine CreateEngine()
     {
+        PySharp.JupyterSharp.Kernel.NativeSupport.Register(); // OpenCV natives come from the NuGet cache when they are not bundled
         var engine = new PyEngine();
         // sqlite3/pyodbc/psycopg2 are opt-in companion assemblies (kept out of core PySharpLib so
         // library embedders don't have to carry their DB driver dependencies) — the CLI tool wants
@@ -96,10 +97,15 @@ internal static class Host
             AnsiConsole.MarkupLineInterpolated($"[red]SyntaxError: {ex.Message}[/]");
             return 1;
         }
-        catch (InvalidOperationException ex)
+        catch (InvalidOperationException ex) when (!PySharp.JupyterSharp.Kernel.NativeSupport.IsMissingNative(ex))
         {
             // e.g. mini-pip refusing a non-pure wheel
             AnsiConsole.MarkupLineInterpolated($"[red]error: {ex.Message}[/]");
+            return 1;
+        }
+        catch (Exception ex) when (PySharp.JupyterSharp.Kernel.NativeSupport.IsMissingNative(ex))
+        {
+            AnsiConsole.MarkupLineInterpolated($"[red]{PySharp.JupyterSharp.Kernel.NativeSupport.Explain(ex)}[/]");
             return 1;
         }
     }
@@ -247,6 +253,10 @@ internal sealed class ReplCommand : Command
         catch (PySyntaxError ex)
         {
             AnsiConsole.MarkupLineInterpolated($"[red]SyntaxError: {ex.Message}[/]");
+        }
+        catch (Exception ex) when (PySharp.JupyterSharp.Kernel.NativeSupport.IsMissingNative(ex))
+        {
+            AnsiConsole.MarkupLineInterpolated($"[red]{PySharp.JupyterSharp.Kernel.NativeSupport.Explain(ex)}[/]");
         }
     }
 }
