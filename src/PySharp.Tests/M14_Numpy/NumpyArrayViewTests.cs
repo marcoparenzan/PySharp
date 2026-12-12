@@ -1,3 +1,4 @@
+using MathemaSharp.Arrays;
 // Copyright (c) 2026 Marco Parenzan
 // Licensed under the MIT License. See the LICENSE file in the project root.
 using NDSharp;
@@ -29,7 +30,7 @@ public class NumpyArrayViewTests
     {
         var engine = Py.NewEngine(new StringWriter());
         double[] buffer = [1, 2, 3, 4, 5, 6];
-        var view = new ArrayView<double>(buffer, [2, 3], [1, 2]);
+        var view = new NDArray<double>(buffer, [2, 3], [1, 2]);
         engine.SetVariable("shared", NumpyArrayViews.FromView(view, DType.Float64));
         engine.Run("shared[1, 2] = 19\n");
         Assert.Equal(19d, buffer[5]);
@@ -39,7 +40,7 @@ public class NumpyArrayViewTests
     public void RoundTripPreservesSpecialValueBitsAndSnapshotMetadata()
     {
         double[] buffer = [-0d, double.NaN, double.PositiveInfinity, double.NegativeInfinity, double.Epsilon];
-        var view = new ArrayView<double>(buffer, [5], [1]);
+        var view = new NDArray<double>(buffer, [5], [1]);
         var wrapper = NumpyArrayViews.FromView(view, DType.Float64);
         var exported = NumpyArrayViews.ToView<double>(wrapper);
         Assert.Same(buffer, exported.Buffer);
@@ -52,22 +53,22 @@ public class NumpyArrayViewTests
     [Fact]
     public void BroadcastEmptyAndScalarViewsRetainTheirShape()
     {
-        var broadcast = new ArrayView<long>([7], [3], [0]);
+        var broadcast = new NDArray<long>([7], [3], [0]);
         var result = NumpyArrayViews.ToView<long>(NumpyArrayViews.FromView(broadcast, DType.Int64));
         result[2] = 8;
         Assert.Equal(8, result[0]);
-        var scalar = NumpyArrayViews.FromView(new ArrayView<bool>([true], [], []), DType.Bool);
+        var scalar = NumpyArrayViews.FromView(new NDArray<bool>([true], [], []), DType.Bool);
         Assert.Equal(0, NumpyArrayViews.ToView<bool>(scalar).Rank);
-        var empty = NumpyArrayViews.FromView(new ArrayView<byte>([], [0, 2], [2, 1]), DType.UInt8);
+        var empty = NumpyArrayViews.FromView(new NDArray<byte>([], [0, 2], [2, 1]), DType.UInt8);
         Assert.Equal(0, NumpyArrayViews.ToView<byte>(empty).Size);
     }
 
     [Fact]
     public void WrongStorageAndNonArrayValuesAreRejected()
     {
-        var wrapper = NumpyArrayViews.FromView(new ArrayView<uint>([1], [1], [1]), DType.UInt32);
+        var wrapper = NumpyArrayViews.FromView(new NDArray<uint>([1], [1], [1]), DType.UInt32);
         Assert.Throws<NDTypeException>(() => NumpyArrayViews.ToView<int>(wrapper));
-        Assert.Throws<NDTypeException>(() => NumpyArrayViews.FromView(new ArrayView<uint>([1], [1], [1]), DType.Int32));
+        Assert.Throws<NDTypeException>(() => NumpyArrayViews.FromView(new NDArray<uint>([1], [1], [1]), DType.Int32));
         Assert.Throws<ArgumentException>(() => NumpyArrayViews.ToView<double>(1d));
         Assert.Throws<ArgumentNullException>(() => NumpyArrayViews.ToView<double>(null!));
     }

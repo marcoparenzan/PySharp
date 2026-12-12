@@ -1,3 +1,4 @@
+using MathemaSharp.Arrays;
 // Copyright (c) 2026 Marco Parenzan
 // Licensed under the MIT License. See the LICENSE file in the project root.
 using System.Numerics;
@@ -32,9 +33,9 @@ public class CommonCoreViewTests
         T[] data = (T[])Samples(typeof(T));
         var originalBytes = MemoryMarshal.AsBytes(data.AsSpan()).ToArray();
         var nd = new NDArray(dtype, data, [data.Length], [-1], data.Length - 1, null);
-        var wrapper = NumpyArrayViews.FromView(nd.AsArrayView<T>(), dtype);
+        var wrapper = NumpyArrayViews.FromView(nd.AsTyped<T>(), dtype);
         var view = NumpyArrayViews.ToView<T>(wrapper);
-        var restored = NDArray.FromArrayView(view, dtype);
+        var restored = NDArray.FromTyped(view, dtype);
         Assert.Equal(dtype, restored.DType);
         Assert.Same(data, restored.Buffer);
         Assert.Equal(new[] { data.Length }, restored.Shape);
