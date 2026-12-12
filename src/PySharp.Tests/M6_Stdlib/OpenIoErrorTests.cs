@@ -65,7 +65,8 @@ public class OpenIoErrorTests
         try
         {
             var held = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
-            _ = Task.Run(async () => { await Task.Delay(300); held.Dispose(); });
+            // A dedicated thread: on a loaded machine a pool task could start after the 2 s the script keeps trying.
+            new Thread(() => { Thread.Sleep(300); held.Dispose(); }) { IsBackground = true }.Start();
             Assert.Equal("x", Run("import time\np = r'" + path + "'\n" + """
                 data = None
                 for _ in range(200):
