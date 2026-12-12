@@ -432,6 +432,28 @@ public sealed partial class Interp
             list.Items.AddRange(PyOps.Iterate(this, operand));
             return;
         }
+        if (current is PyList repeated && a.Op == "*")
+        {
+            var items = RepeatItems(repeated.Items, PyOps.AsBigInt(operand, "repeat count")).ToList();
+            repeated.Items.Clear();
+            repeated.Items.AddRange(items);
+            return;
+        }
+        // bytearray is mutable too: other references to it must see the change (network buffers rely on it).
+        if (current is PyByteArray bytes && a.Op is "+" or "*")
+        {
+            if (a.Op == "+")
+                bytes.Data.AddRange(BytesOf(operand).ToArray());
+            else
+            {
+                var once = bytes.Data.ToArray();
+                var times = PyOps.AsBigInt(operand, "repeat count");
+                bytes.Data.Clear();
+                for (var i = BigInteger.Zero; i < times && once.Length > 0; i++)
+                    bytes.Data.AddRange(once);
+            }
+            return;
+        }
         if (current is PySet set && SetItems(operand) is { } otherItems)
         {
             switch (a.Op)
@@ -2910,6 +2932,16 @@ public sealed partial class Interp
             case PyList l:
                 l.Items[PyOps.SeqIndex(index, l.Items.Count, "list")] = value;
                 break;
+            case PyByteArray ba when index is PySlice slice:
+            {
+                var (start, _, step, count) = slice.Indices(ba.Data.Count);
+                if (step != 1)
+                    throw PyErr.ValueError("extended slice assignment not supported");
+                var newBytes = BytesOf(value).ToArray();
+                ba.Data.RemoveRange(start, count);
+                ba.Data.InsertRange(start, newBytes);
+                break;
+            }
             case PyByteArray ba:
                 ba.Data[PyOps.SeqIndex(index, ba.Data.Count, "bytearray")] =
                     (byte)PyOps.AsBigInt(value, "bytearray item");
@@ -2944,6 +2976,17 @@ public sealed partial class Interp
             }
             case PyList l:
                 l.Items.RemoveAt(PyOps.SeqIndex(index, l.Items.Count, "list"));
+                break;
+            case PyByteArray ba when index is PySlice slice:
+            {
+                var (start, _, step, count) = slice.Indices(ba.Data.Count);
+                if (step != 1)
+                    throw PyErr.ValueError("extended slice deletion not supported");
+                ba.Data.RemoveRange(start, count);
+                break;
+            }
+            case PyByteArray ba:
+                ba.Data.RemoveAt(PyOps.SeqIndex(index, ba.Data.Count, "bytearray"));
                 break;
             case PyInstance inst:
                 CallMethod(inst, "__delitem__", new[] { index });
