@@ -224,4 +224,44 @@ public class ClrInteropTests
         Assert.Equal(3, matrix[1, 0]); // writing into a copy leaves the original
         Assert.Equal("3.0 4.0 (2, 2) (2, 2)\nIndexError\nIndexError\nIndexError\n", output.ToString().Replace("\r", ""));
     }
+
+    public sealed class Variadic
+    {
+        public string Array(params int[] values) => "array " + string.Join(",", values);
+        public string Span(string first, params ReadOnlySpan<int> values) => first + " " + string.Join(",", values.ToArray());
+        public string Span(int only) => "exact " + only;
+    }
+
+    [Fact]
+    public void Params_arrays_and_spans_take_separate_arguments_or_a_sequence()
+        => Assert.Equal("array 1,2,3\narray \narray 4,5\ns 1,2\ns \ns 3\nexact 9\nTypeError", RunWith("""
+            v = Variadic()
+            print(v.Array(1, 2, 3))
+            print(v.Array())
+            print(v.Array([4, 5]))
+            print(v.Span("s", 1, 2))
+            print(v.Span("s"))
+            print(v.Span("s", (3,)))
+            print(v.Span(9))
+            try:
+                v.Span("s", "x")
+            except TypeError:
+                print("TypeError")
+            """, e => e.SetVariable("Variadic", typeof(Variadic))));
+
+    [Fact]
+    public void Typed_arrays_can_be_reshaped_and_transposed_from_Python()
+    {
+        var matrix = MathemaSharp.Arrays.NDArray<double>.From(new double[,] { { 1, 2, 3 }, { 4, 5, 6 } });
+        Assert.Equal("(3, 2)\n(6,)\n(3, 2) 4.0\nValueError", RunWith("""
+            print(m.Transpose().Shape)
+            print(m.Reshape(6).Shape)
+            r = m.Reshape((3, 2))
+            print(r.Shape, r[1, 1])
+            try:
+                m.Reshape(4, 4)
+            except ValueError:
+                print("ValueError")
+            """, e => e.SetVariable("m", matrix)));
+    }
 }

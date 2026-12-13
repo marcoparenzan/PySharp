@@ -3,6 +3,8 @@
 // Licensed under the MIT License. See the LICENSE file in the project
 // root for full license information.
 
+using System.Runtime.CompilerServices;
+using System.Linq.Expressions;
 using System.Collections;
 using System.Numerics;
 using System.Reflection;
@@ -379,7 +381,7 @@ public static class ClrBinder
             throw PyErr.AttributeError($"'{method.Type.Name}' has no method '{method.Name}'");
 
         if (TryBind(candidates, args, out var chosen, out var marshalled))
-            return Clr(() => chosen!.Invoke(method.Target, marshalled));
+            return Clr(() => Call(chosen!, method.Target, marshalled));
 
         throw PyErr.TypeError(
             $"no overload of '{method.Type.Name}.{method.Name}' matches {args.Length} argument(s) of the given types");
@@ -417,7 +419,7 @@ public static class ClrBinder
             return ClrMarshal.ToPython(Activator.CreateInstance(type));
 
         if (TryBind(candidates, args, out var chosen, out var marshalled))
-            return ClrMarshal.ToPython(Clr(() => ((ConstructorInfo)chosen!).Invoke(marshalled)));
+            return ClrMarshal.ToPython(Clr(() => Call(chosen!, null, marshalled)));
 
         throw PyErr.TypeError($"no constructor of '{type.Name}' matches {args.Length} argument(s) of the given types");
     }
@@ -549,36 +551,104 @@ public static class ClrBinder
     private static bool TryBind(MethodBase[] candidates, object[] args,
         out MethodBase? chosen, out object?[] marshalled)
     {
-        // Prefer exact arity; then the overloads that need the fewest omitted optional parameters.
-        foreach (var candidate in candidates.OrderBy(c => c.GetParameters().Length - args.Length))
-        {
-            if (candidate.ContainsGenericParameters) continue;
-            var ps = candidate.GetParameters();
-            if (ps.Any(p => p.ParameterType.IsByRefLike || p.ParameterType.IsByRef)) continue;
-            if (ps.Length < args.Length || ps.Skip(args.Length).Any(p => !p.IsOptional))
-                continue;
-            var converted = new object?[ps.Length];
-            for (int i = args.Length; i < ps.Length; i++)
-                converted[i] = DefaultArgument(ps[i]);
-            bool ok = true;
-            for (int i = 0; i < args.Length; i++)
-            {
-                if (!ClrMarshal.TryToClr(args[i], ps[i].ParameterType, out converted[i]))
+        // Prefer exact arity; then the overloads that need the fewest omitted optional parameters. A call that spreads
+        // its last arguments over a params parameter is tried only when no overload takes them as they are.
+        var ordered = candidates.Where(c => !c.ContainsGenericParameters).OrderBy(c => c.GetParameters().Length - args.Length).ToArray();
+        foreach (bool spread in new[] { false, true })
+            foreach (var candidate in ordered)
+                if (spread ? TrySpread(candidate, args, out marshalled) : TryMatch(candidate, args, out marshalled))
                 {
-                    ok = false;
-                    break;
+                    chosen = candidate;
+                    return true;
                 }
-            }
-            if (ok)
-            {
-                chosen = candidate;
-                marshalled = converted;
-                return true;
-            }
-        }
         chosen = null;
         marshalled = Array.Empty<object?>();
         return false;
+    }
+
+    private static bool TryMatch(MethodBase candidate, object[] args, out object?[] marshalled)
+    {
+        marshalled = Array.Empty<object?>();
+        var ps = candidate.GetParameters();
+        if (ps.Any(p => p.ParameterType.IsByRef || (p.ParameterType.IsByRefLike && ParamsElement(p) is null))) return false;
+        if (ps.Length < args.Length || ps.Skip(args.Length).Any(p => !p.IsOptional)) return false;
+        var converted = new object?[ps.Length];
+        for (int i = args.Length; i < ps.Length; i++)
+            converted[i] = DefaultArgument(ps[i]);
+        for (int i = 0; i < args.Length; i++)
+        {
+            // A params span takes a list or tuple as the array it will be made from.
+            var target = ps[i].ParameterType.IsByRefLike ? ParamsElement(ps[i])!.MakeArrayType() : ps[i].ParameterType;
+            var argument = args[i] is PyTuple tuple && ParamsElement(ps[i]) is not null ? new PyList(tuple.Items.ToList()) : args[i];
+            if (!ClrMarshal.TryToClr(argument, target, out converted[i])) return false;
+        }
+        marshalled = converted;
+        return true;
+    }
+
+    /// <summary>The expanded form of a <c>params</c> parameter, as C# calls it: <c>a.Reshape(2, 3)</c>, <c>a.Transpose()</c>.</summary>
+    private static bool TrySpread(MethodBase candidate, object[] args, out object?[] marshalled)
+    {
+        marshalled = Array.Empty<object?>();
+        var ps = candidate.GetParameters();
+        if (ps.Length == 0 || ParamsElement(ps[^1]) is not { } element || args.Length < ps.Length - 1) return false;
+        int fixedCount = ps.Length - 1;
+        if (ps.Take(fixedCount).Any(p => p.ParameterType.IsByRef || p.ParameterType.IsByRefLike)) return false;
+        var converted = new object?[ps.Length];
+        for (int i = 0; i < fixedCount; i++)
+            if (!ClrMarshal.TryToClr(args[i], ps[i].ParameterType, out converted[i])) return false;
+        var rest = Array.CreateInstance(element, args.Length - fixedCount);
+        for (int i = fixedCount; i < args.Length; i++)
+        {
+            if (!ClrMarshal.TryToClr(args[i], element, out var item)) return false;
+            rest.SetValue(item, i - fixedCount);
+        }
+        converted[fixedCount] = rest;
+        marshalled = converted;
+        return true;
+    }
+
+    /// <summary>The element type of a <c>params</c> array or span parameter; null for any other parameter.</summary>
+    private static Type? ParamsElement(ParameterInfo parameter)
+    {
+        if (!parameter.IsDefined(typeof(ParamArrayAttribute)) && !parameter.IsDefined(typeof(ParamCollectionAttribute))) return null;
+        var type = parameter.ParameterType;
+        if (type.IsSZArray) return type.GetElementType();
+        return type.IsGenericType && type.GetGenericTypeDefinition() is var definition
+            && (definition == typeof(ReadOnlySpan<>) || definition == typeof(Span<>)) ? type.GetGenericArguments()[0] : null;
+    }
+
+    private static readonly ConditionalWeakTable<MethodBase, Func<object?, object?[], object?>> spanCalls = new();
+
+    // Reflection cannot pass a span (it cannot be boxed): such a call is compiled, the span made from the array inside it.
+    private static object? Call(MethodBase method, object? target, object?[] arguments)
+    {
+        if (!method.GetParameters().Any(p => p.ParameterType.IsByRefLike))
+            return method is ConstructorInfo constructor ? constructor.Invoke(arguments) : method.Invoke(target, arguments);
+        var call = spanCalls.GetValue(method, Compile);
+        try { return call(target, arguments); }
+        catch (Exception e) { throw new TargetInvocationException(e); }
+    }
+
+    private static Func<object?, object?[], object?> Compile(MethodBase method)
+    {
+        var target = Expression.Parameter(typeof(object));
+        var arguments = Expression.Parameter(typeof(object[]));
+        var values = method.GetParameters().Select((p, i) =>
+        {
+            Expression item = Expression.ArrayIndex(arguments, Expression.Constant(i));
+            return p.ParameterType.IsByRefLike
+                ? Expression.New(p.ParameterType.GetConstructor([ParamsElement(p)!.MakeArrayType()])!, Expression.Convert(item, ParamsElement(p)!.MakeArrayType()))
+                : (Expression)Expression.Convert(item, p.ParameterType);
+        }).ToArray();
+        Expression body = method switch
+        {
+            ConstructorInfo constructor => Expression.New(constructor, values),
+            MethodInfo { IsStatic: true } info => Expression.Call(info, values),
+            _ => Expression.Call(Expression.Convert(target, method.DeclaringType!), (MethodInfo)method, values),
+        };
+        if (body.Type == typeof(void)) body = Expression.Block(body, Expression.Constant(null));
+        return Expression.Lambda<Func<object?, object?[], object?>>(Expression.Convert(body, typeof(object)), target, arguments).Compile();
     }
 
     /// <summary>Value of an omitted optional parameter: its declared default, or default(T) for <c>= default</c>
