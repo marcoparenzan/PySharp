@@ -72,8 +72,9 @@ internal static class PdStats
         {
             var v = new double[m];
             for (int r = 0; r < m; r++)
-                v[r] = c == r && corr ? (d.Data[use[c]].Kind is Kind.Str or Kind.Object ? throw new FrameException("could not convert string to float: ") : Info.PairStat(d.Data[use[c]], d.Data[use[c]], true, minPeriods))
-                       : Info.PairStat(d.Data[use[r]], d.Data[use[c]], corr, minPeriods, ddof);
+                // pandas computes one triangle, the column with the higher index first, and mirrors it: the order fixes the last digit
+                v[r] = c == r && corr && d.Data[use[c]].Kind is Kind.Str or Kind.Object ? throw new FrameException("could not convert string to float: ")
+                       : Info.PairStat(d.Data[use[Math.Max(r, c)]], d.Data[use[Math.Min(r, c)]], corr, minPeriods, ddof);
             cols.Add(Column.FromDoubles(v));
         }
         var labels = d.Columns.Take(use);

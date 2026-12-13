@@ -70,6 +70,7 @@ public class NumpyReductionKernelTests
 
     // The reference texts (Fixtures/numpy-reductions-golden.txt) are what these expressions printed on 2026-11-06 on the kernels. At the array level the kernels were required to
     // agree bit for bit with NDSharp's former general engine (see NDSharp.Tests Golden); this file freezes what Python sees: values as shortest round-trip text, shape and type.
+    // One line changed since: np.sum(negz) is 0.0, as in NumPy (which adds to +0), where the former engine gave -0.0.
     static readonly Lazy<Dictionary<string, string>> Reference = new(() =>
         File.ReadLines(Path.Combine(AppContext.BaseDirectory, "Fixtures", "numpy-reductions-golden.txt"))
             .Select(l => l.Split('\t', 2)).Where(p => p.Length == 2).ToDictionary(p => p[0], p => p[1].Replace("\\n", "\n")));
