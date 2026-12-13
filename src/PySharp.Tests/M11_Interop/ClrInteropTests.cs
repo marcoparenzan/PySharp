@@ -202,4 +202,26 @@ public class ClrInteropTests
     public void Injected_func_delegate_is_callable()
         => Assert.Equal("15", RunWith("print(triple(5))",
             e => e.SetVariable("triple", (Func<int, int>)(x => x * 3))));
+
+    [Fact]
+    public void Typed_arrays_of_MathemaSharp_can_be_read_and_written_by_index()
+    {
+        var matrix = MathemaSharp.Arrays.NDArray<double>.From(new double[,] { { 1, 2 }, { 3, 4 } });
+        var output = new StringWriter();
+        var engine = new PyEngine(output);
+        engine.SetVariable("m", matrix);
+        engine.Run("""
+            print(m[1, 0], m[-1, -1], m.Shape, m.Copy().Shape)
+            m[0, 1] = 7
+            m.Copy()[1, 0] = 9
+            for index in [(2, 0), (0, -3), 0]:
+                try:
+                    m[index]
+                except IndexError as error:
+                    print("IndexError")
+            """);
+        Assert.Equal(7, matrix[0, 1]);
+        Assert.Equal(3, matrix[1, 0]); // writing into a copy leaves the original
+        Assert.Equal("3.0 4.0 (2, 2) (2, 2)\nIndexError\nIndexError\nIndexError\n", output.ToString().Replace("\r", ""));
+    }
 }

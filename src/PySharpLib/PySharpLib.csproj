@@ -22,5 +22,7 @@
   <ItemGroup>
     <!-- Reusable mathematics lives in MathemaSharp: PySharpLib delegates to it (special functions, small-argument exp/log, hypot) instead of keeping its own copies. -->
     <ProjectReference Include="../../../MathemaSharp/src/libs/MathemaSharp.Core/MathemaSharp.Core.csproj" />
+    <!-- The CLR bridge indexes typed arrays, which reflection alone cannot do. -->
+    <ProjectReference Include="../../../MathemaSharp/src/libs/MathemaSharp.Arrays/MathemaSharp.Arrays.csproj" />
   </ItemGroup>
 </Project>

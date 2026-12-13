@@ -6,6 +6,7 @@
 using System.Collections;
 using System.Numerics;
 using System.Reflection;
+using MathemaSharp.Arrays;
 
 namespace PySharpLib.Runtime;
 
@@ -285,6 +286,14 @@ public static class ClrBinder
     {
         var flags = isStatic ? StaticFlags : InstanceFlags;
 
+        // Spans cannot be boxed, so reflection cannot read the dimensions of a typed array.
+        if (target is not null && name is "Shape" or "Strides" && IsTypedArray(type))
+        {
+            var lengths = (int[])TypedArrayHelper(nameof(Dimensions), type).Invoke(null, [target, name == "Strides"])!;
+            value = new PyTuple(lengths.Select(n => ClrMarshal.ToPython(n)).ToArray());
+            return true;
+        }
+
         var property = type.GetProperty(name, flags);
         if (property is not null && property.CanRead && property.GetIndexParameters().Length == 0)
         {
@@ -416,6 +425,40 @@ public static class ClrBinder
     /// <summary>Indexer arguments: obj[x, y] arrives as a tuple and binds to a two-parameter indexer.</summary>
     private static object[] IndexArguments(object index) => index is PyTuple tuple ? tuple.Items.ToArray() : new[] { index };
 
+    // MathemaSharp.Arrays.NDArray<T>: its indexer takes a span and returns a reference, neither of which
+    // reflection can pass, so elements and dimensions go through the generic helpers below.
+    private static bool IsTypedArray(Type type) => type.IsGenericType && type.GetGenericTypeDefinition() == typeof(NDArray<>);
+
+    private static MethodInfo TypedArrayHelper(string name, Type arrayType) =>
+        typeof(ClrBinder).GetMethod(name, BindingFlags.NonPublic | BindingFlags.Static)!.MakeGenericMethod(arrayType.GetGenericArguments());
+
+    private static object? ReadElement<T>(NDArray<T> array, int[] indices) => array[indices];
+    private static void WriteElement<T>(NDArray<T> array, int[] indices, object value) => array[indices] = (T)value;
+    private static int[] Dimensions<T>(NDArray<T> array, bool strides) => (strides ? array.Strides : array.Shape).ToArray();
+
+    /// <summary>A full set of element indices with Python's negative positions, or null if the index is not made of integers.</summary>
+    private static int[]? TypedArrayIndices(ClrObject obj, object index)
+    {
+        var items = IndexArguments(index);
+        var indices = new int[items.Length];
+        for (int axis = 0; axis < items.Length; axis++)
+        {
+            if (!ClrMarshal.TryToClr(items[axis], typeof(int), out var converted)) return null;
+            indices[axis] = (int)converted!;
+        }
+        var shape = (int[])TypedArrayHelper(nameof(Dimensions), obj.Type).Invoke(null, [obj.Instance, false])!;
+        if (items.Length != shape.Length)
+            throw PyErr.IndexError($"{items.Length} indices for an array of rank {shape.Length}: only single elements can be indexed");
+        for (int axis = 0; axis < indices.Length; axis++)
+        {
+            int position = indices[axis] < 0 ? indices[axis] + shape[axis] : indices[axis];
+            if ((uint)position >= (uint)shape[axis])
+                throw PyErr.IndexError($"index {indices[axis]} is out of bounds for axis {axis} with size {shape[axis]}");
+            indices[axis] = position;
+        }
+        return indices;
+    }
+
     /// <summary>.NET array element positions (one int per dimension), or null if the index does not fit the array.</summary>
     private static int[]? ArrayIndices(Array array, object index)
     {
@@ -434,6 +477,12 @@ public static class ClrBinder
     /// <summary>Indexer read: obj[index] via the type's default indexer (get_Item), or a .NET array element.</summary>
     public static bool TryGetIndex(ClrObject obj, object index, out object value)
     {
+        if (IsTypedArray(obj.Type) && TypedArrayIndices(obj, index) is { } element)
+        {
+            var read = TypedArrayHelper(nameof(ReadElement), obj.Type);
+            value = ClrMarshal.ToPython(Clr(() => read.Invoke(null, [obj.Instance, element])));
+            return true;
+        }
         if (obj.Instance is Array array && ArrayIndices(array, index) is { } indices)
         {
             value = ClrMarshal.ToPython(Clr(() => array.GetValue(indices)));
@@ -453,6 +502,15 @@ public static class ClrBinder
     /// <summary>Indexer write: obj[index] = value via set_Item, or a .NET array element.</summary>
     public static bool TrySetIndex(ClrObject obj, object index, object pyValue)
     {
+        if (IsTypedArray(obj.Type) && TypedArrayIndices(obj, index) is { } position)
+        {
+            var elementType = obj.Type.GetGenericArguments()[0];
+            if (!ClrMarshal.TryToClr(pyValue, elementType, out var converted))
+                throw PyErr.TypeError($"cannot store {PyOps.TypeName(pyValue)} in an array of {elementType.Name}");
+            var write = TypedArrayHelper(nameof(WriteElement), obj.Type);
+            Clr(() => write.Invoke(null, [obj.Instance, position, converted]));
+            return true;
+        }
         if (obj.Instance is Array array && ArrayIndices(array, index) is { } indices)
         {
             if (!ClrMarshal.TryToClr(pyValue, array.GetType().GetElementType()!, out var element))
