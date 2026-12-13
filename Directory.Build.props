@@ -5,4 +5,9 @@
   <PackageOutputPath>D:\Dev\NuGetLocalFeed</PackageOutputPath>
  </PropertyGroup>
  <ItemGroup><AssemblyMetadata Include="RepositoryRoot" Value="$(MSBuildThisFileDirectory)" /></ItemGroup>
+  <PropertyGroup Label="ReferencedProjectsOutsideTheSolution">
+    <!-- A project that the solution does not list (the MathemaSharp libraries) is built in the same configuration
+         as the project that references it, not in its default, Debug. -->
+    <ShouldUnsetParentConfigurationAndPlatform>false</ShouldUnsetParentConfigurationAndPlatform>
+  </PropertyGroup>
 </Project>
