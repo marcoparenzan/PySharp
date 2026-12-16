@@ -72,6 +72,7 @@ Scalar coercion, dtype conversion and original wrapper identity are not provided
 
 JupyterSharp runs `pysharp` cells through the plugin `PySharp.JupyterSharp.Kernel` (`src/PySharp.JupyterSharp.Kernel`). Build it with
 `dotnet run --file D:\Dev\Science\MathemaSharp\ops\BuildPySharpKernel.cs`, or use the packaged JupyterSharp VS Code extension, which bundles it.
+From the NuGet feed, without this source tree: `ScienceSharp\Install-Kernels.ps1 -Kernels pysharp -Register`.
 Cell state persists across cells; the last expression is echoed; DataFrames show as HTML; matplotlib figures show inline.
 
 ### Native libraries for `torch` and `cv2`
