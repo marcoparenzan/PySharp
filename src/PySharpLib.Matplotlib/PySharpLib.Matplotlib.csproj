@@ -1,9 +1,9 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <ProjectReference Include="..\PySharpLib\PySharpLib.csproj" />
     <ProjectReference Include="..\PySharpLib.Numpy\PySharpLib.Numpy.csproj" />
-    <PackageReference Include="NDSharp.Plot" Version="2.6.3-net11-preview.4" Condition="'$(ScienceUseSourcePlots)' != 'true'" />
+    <PackageReference Include="NDSharp.Plot" Version="2.6.3-net11-preview.5" Condition="'$(ScienceUseSourcePlots)' != 'true'" />
     <ProjectReference Include="../../../NDSharp/src/NDSharp.Plot/NDSharp.Plot.csproj" Condition="'$(ScienceUseSourcePlots)' == 'true'" />
   </ItemGroup>
   <PropertyGroup>
@@ -12,7 +12,7 @@
     <Nullable>enable</Nullable>
     <!-- NuGet package metadata: the matplotlib module, a Python binding over NDSharp.Plot. -->
     <PackageId>PySharp.Matplotlib</PackageId>
-    <Version>2.5.1-net11-preview.4</Version>
+    <Version>2.5.1-net11-preview.5</Version>
     <Authors>Marco Parenzan</Authors>
     <Description>PySharp's matplotlib.pyplot module — a Python binding over NDSharp.Plot (SkiaSharp renderer). Opt-in companion to PySharp.Interpreter and PySharp.Numpy.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>

@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <EmbeddedResource Include="py\*.py" LogicalName="PySharpLib.Torch.py.%(Filename)%(Extension)" />
@@ -14,7 +14,7 @@
     <Nullable>enable</Nullable>
     <!-- NuGet package metadata: the torch module, a Python binding over TorchSharp (libtorch). -->
     <PackageId>PySharp.Torch</PackageId>
-    <Version>2.5.1-net11-preview.2</Version>
+    <Version>2.5.1-net11-preview.3</Version>
     <Authors>Marco Parenzan</Authors>
     <Description>PySharp's torch module (tensors, autograd, torch.nn, torch.optim) — a Python binding over TorchSharp/libtorch. Opt-in companion to PySharp.Interpreter and PySharp.Numpy.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>

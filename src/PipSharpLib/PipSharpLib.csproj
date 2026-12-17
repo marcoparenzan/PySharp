@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <ProjectReference Include="..\PySharpLib\PySharpLib.csproj" />
@@ -9,7 +9,7 @@
     <Nullable>enable</Nullable>
     <!-- NuGet package metadata: the mini-pip (pure-wheel installer from PyPI). -->
     <PackageId>PySharp.Pip</PackageId>
-    <Version>2.5.1-net11-preview.2</Version>
+    <Version>2.5.1-net11-preview.3</Version>
     <Authors>Marco Parenzan</Authors>
     <Description>PipSharp — a minimal pip for PySharp: resolves and extracts pure (py3-none-any) wheels from PyPI.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
