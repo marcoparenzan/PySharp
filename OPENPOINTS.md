@@ -27,6 +27,13 @@ Suite-wide points are in [../ScienceSharp/OPENPOINTS.md](../ScienceSharp/OPENPOI
 | P-14 | OpenCV natives exist only for Windows: `NDSharp.Image` references only `OpenCvSharp4.runtime.win`. On Linux and macOS `import cv2` cannot work, and the kernel says so instead of asking for an install. | open |
 | P-15 | The package versions in `ScienceSharp\Install-Natives.ps1` (libtorch-cpu 2.10.0, TorchSharp 0.107.0, OpenCvSharp4.runtime.win 4.11.0.20250507) are written by hand and must follow `PySharpLib.Torch.csproj` and `NDSharp.Image`. | open |
 
+## Fixed: exceptions across many frames (2026-12-17)
+
+`except`, `finally` and `__exit__` ran inside a .NET `catch` or `finally` block, where the stack of the error is still
+in use: `except RecursionError` could not catch, and about a thousand recursive `try` blocks ended the process with a
+stack overflow. Now no Python code runs inside those blocks (`DeepExceptionTests`). Run the tests in Release too: the
+overflow appeared only there.
+
 ## Open: CodeSharp adapter
 
 - Interrupting a running script (cancellation token into the interpreter) is not possible yet; the adapter does not claim `LanguageCapabilities.Cancellation`.

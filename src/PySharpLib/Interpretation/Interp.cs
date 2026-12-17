@@ -3,6 +3,7 @@
 // Licensed under the MIT License. See the LICENSE file in the project
 // root for full license information.
 
+using System.Runtime.ExceptionServices;
 using System.Numerics;
 using System.Text;
 using PySharpLib.Parsing;
@@ -99,9 +100,8 @@ public sealed partial class Interp
             foreach (var stmt in ast.Body)
                 Exec(stmt, env);
         }
-        catch (PyRaise ex)
+        catch (PyRaise ex) when (NoteFrame(ex, frame)) // never true: the exception is not caught here
         {
-            RecordFrame(ex, frame);
             throw;
         }
         catch (Exception e) when (IsUnexpected(e))
@@ -116,6 +116,14 @@ public sealed partial class Interp
     }
 
     /// <summary>Append a frame to an unwinding exception's traceback (control-flow exceptions excepted).</summary>
+    /// <summary>For an exception filter: adds the frame to the traceback and lets the exception go on, without the
+    /// catch-and-rethrow that would keep one more stack dispatch alive per Python call.</summary>
+    private bool NoteFrame(PyRaise ex, Frame frame)
+    {
+        RecordFrame(ex, frame);
+        return false;
+    }
+
     private void RecordFrame(PyRaise ex, Frame frame)
     {
         // StopIteration/StopAsyncIteration are used as control flow — don't pay for their tracebacks.
@@ -1000,31 +1008,35 @@ public sealed partial class Interp
         throw new PyRaise(instance);
     }
 
+    // In try and with, no Python code runs inside a catch or finally block. .NET keeps the stack of the throw alive until
+    // such a block ends: a handler there would run at the depth of the error, and each rethrow from inside it adds to
+    // the stack until the process overflows. The exception is taken out of the block and thrown again from this frame.
     private void ExecTry(TryStmt t, Env env)
     {
+        ExceptionDispatchInfo? pending = null;
         try
         {
-            bool completed = false;
-            try
+            ExecStmts(t.Body, env);
+        }
+        catch (Exception e) when (t.Finally.Count > 0 || e is PyRaise || (t.Handlers.Count > 0 && IsUnexpected(e)))
+        {
+            // an unexpected .NET exception becomes a Python one, so that the script's own except can handle it
+            pending = ExceptionDispatchInfo.Capture(t.Handlers.Count > 0 && IsUnexpected(e) ? ClrExceptions.ToPython(e) : e);
+        }
+
+        try
+        {
+            if (pending is null)
             {
-                try
-                {
-                    ExecStmts(t.Body, env);
-                }
-                catch (Exception e) when (t.Handlers.Count > 0 && IsUnexpected(e))
-                {
-                    throw ClrExceptions.ToPython(e); // so that the script's own except can handle it
-                }
-                completed = true;
+                ExecStmts(t.OrElse, env);
             }
-            catch (PyRaise ex)
+            else if (pending.SourceException is PyRaise ex)
             {
-                bool handled = false;
                 foreach (var handler in t.Handlers)
                 {
                     if (!HandlerMatches(handler, ex.Value, env))
                         continue;
-                    handled = true;
+                    pending = null;
                     if (handler.Name is not null)
                         env.Set(handler.Name, ex.Value);
                     _handling.Push(ex);
@@ -1038,16 +1050,15 @@ public sealed partial class Interp
                     }
                     break;
                 }
-                if (!handled)
-                    throw;
             }
-            if (completed)
-                ExecStmts(t.OrElse, env);
         }
-        finally
+        catch (Exception e) when (t.Finally.Count > 0)
         {
-            ExecStmts(t.Finally, env);
+            pending = ExceptionDispatchInfo.Capture(e);
         }
+
+        ExecStmts(t.Finally, env); // a raise or a return in here replaces what was pending
+        pending?.Throw();
     }
 
     // ---------------------------------------------------------------- match/case (PEP 634)
@@ -1337,33 +1348,26 @@ public sealed partial class Interp
         if (item.Target is not null)
             AssignTo(item.Target, entered, env);
 
-        PyRaise? pending = null;
+        ExceptionDispatchInfo? pending = null;
         try
         {
             ExecAsyncWith(w, index + 1, env);
         }
-        catch (PyRaise ex)
+        catch (Exception e)
         {
-            pending = ex;
-        }
-        catch
-        {
-            Await(CallMethod(ctx, "__aexit__",
-                new object[] { PyNone.Instance, PyNone.Instance, PyNone.Instance }));
-            throw;
+            pending = ExceptionDispatchInfo.Capture(e); // __aexit__ must be called for return/break/continue too
         }
 
-        if (pending is null)
+        if (pending?.SourceException is PyRaise raised)
         {
-            Await(CallMethod(ctx, "__aexit__",
-                new object[] { PyNone.Instance, PyNone.Instance, PyNone.Instance }));
+            var exitResult = Await(CallMethod(ctx, "__aexit__", new object[] { raised.Value.Class, raised.Value, PyNone.Instance }));
+            if (!PyOps.Truthy(this, exitResult))
+                pending.Throw();
         }
         else
         {
-            var exitResult = Await(CallMethod(ctx, "__aexit__",
-                new object[] { pending.Value.Class, pending.Value, PyNone.Instance }));
-            if (!PyOps.Truthy(this, exitResult))
-                throw pending;
+            Await(CallMethod(ctx, "__aexit__", new object[] { PyNone.Instance, PyNone.Instance, PyNone.Instance }));
+            pending?.Throw();
         }
     }
 
@@ -1381,35 +1385,26 @@ public sealed partial class Interp
         if (item.Target is not null)
             AssignTo(item.Target, entered, env);
 
-        PyRaise? pending = null;
+        ExceptionDispatchInfo? pending = null;
         try
         {
             ExecWithItem(w, index + 1, env);
         }
-        catch (PyRaise ex)
+        catch (Exception e)
         {
-            pending = ex;
-        }
-        catch
-        {
-            // return/break/continue (or CLR errors): __exit__ must still be called
-            CallMethod(ctx, "__exit__",
-                new object[] { PyNone.Instance, PyNone.Instance, PyNone.Instance });
-            throw;
+            pending = ExceptionDispatchInfo.Capture(e); // __exit__ must be called for return/break/continue too
         }
 
-        object exitResult;
-        if (pending is null)
+        if (pending?.SourceException is PyRaise raised)
         {
-            exitResult = CallMethod(ctx, "__exit__",
-                new object[] { PyNone.Instance, PyNone.Instance, PyNone.Instance });
+            var exitResult = CallMethod(ctx, "__exit__", new object[] { raised.Value.Class, raised.Value, PyNone.Instance });
+            if (!PyOps.Truthy(this, exitResult))
+                pending.Throw();
         }
         else
         {
-            exitResult = CallMethod(ctx, "__exit__",
-                new object[] { pending.Value.Class, pending.Value, PyNone.Instance });
-            if (!PyOps.Truthy(this, exitResult))
-                throw pending;
+            CallMethod(ctx, "__exit__", new object[] { PyNone.Instance, PyNone.Instance, PyNone.Instance });
+            pending?.Throw();
         }
     }
 
@@ -2067,9 +2062,8 @@ public sealed partial class Interp
         {
             return r.Value;
         }
-        catch (PyRaise ex)
+        catch (PyRaise ex) when (NoteFrame(ex, frame)) // never true: the exception is not caught here
         {
-            RecordFrame(ex, frame);
             throw;
         }
         finally

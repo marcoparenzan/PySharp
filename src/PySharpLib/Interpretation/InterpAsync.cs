@@ -3,6 +3,7 @@
 // Licensed under the MIT License. See the LICENSE file in the project
 // root for full license information.
 
+using System.Runtime.ExceptionServices;
 using System.Numerics;
 using PySharpLib.Parsing;
 using PySharpLib.Runtime;
@@ -54,9 +55,8 @@ public sealed partial class Interp
             foreach (var stmt in ast.Body)
                 await ExecAsync(stmt, env, frame);
         }
-        catch (PyRaise ex)
+        catch (PyRaise ex) when (NoteFrame(ex, frame))
         {
-            RecordFrame(ex, frame);
             throw;
         }
     }
@@ -319,31 +319,26 @@ public sealed partial class Interp
         if (item.Target is not null)
             AssignTo(item.Target, entered, env);
 
-        PyRaise? pending = null;
+        ExceptionDispatchInfo? pending = null;
         try
         {
             await ExecWithItemAsync(w, index + 1, env, frame);
         }
-        catch (PyRaise ex)
+        catch (Exception e)
         {
-            pending = ex;
-        }
-        catch
-        {
-            // return/break/continue (or CLR errors): __exit__ must still be called
-            CallMethod(ctx, "__exit__", new object[] { PyNone.Instance, PyNone.Instance, PyNone.Instance });
-            throw;
+            pending = ExceptionDispatchInfo.Capture(e); // __exit__ must be called for return/break/continue too
         }
 
-        if (pending is null)
+        if (pending?.SourceException is PyRaise raised)
         {
-            CallMethod(ctx, "__exit__", new object[] { PyNone.Instance, PyNone.Instance, PyNone.Instance });
+            var exitResult = CallMethod(ctx, "__exit__", new object[] { raised.Value.Class, raised.Value, PyNone.Instance });
+            if (!PyOps.Truthy(this, exitResult))
+                pending.Throw();
         }
         else
         {
-            var exitResult = CallMethod(ctx, "__exit__", new object[] { pending.Value.Class, pending.Value, PyNone.Instance });
-            if (!PyOps.Truthy(this, exitResult))
-                throw pending;
+            CallMethod(ctx, "__exit__", new object[] { PyNone.Instance, PyNone.Instance, PyNone.Instance });
+            pending?.Throw();
         }
     }
 
@@ -624,9 +619,8 @@ public sealed partial class Interp
         {
             return r.Value;
         }
-        catch (PyRaise ex)
+        catch (PyRaise ex) when (NoteFrame(ex, frame))
         {
-            RecordFrame(ex, frame);
             throw;
         }
         finally

@@ -11,7 +11,7 @@
     <Nullable>enable</Nullable>
     <!-- NuGet package metadata: the pywt module, a Python binding over NDSharp.Wavelets. -->
     <PackageId>PySharp.Pywt</PackageId>
-    <Version>2.5.1-net11-preview.5</Version>
+    <Version>2.5.1-net11-preview.6</Version>
     <Authors>Marco Parenzan</Authors>
     <Description>PySharp's pywt module (discrete wavelet transforms) — a Python binding over NDSharp.Wavelets. Opt-in companion to PySharp.Interpreter and PySharp.Numpy.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
