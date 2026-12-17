@@ -24,22 +24,29 @@ public static class TimeModule
         d["perf_counter"] = new PyBuiltinFunction("perf_counter", (_, _, _) =>
             System.Diagnostics.Stopwatch.GetTimestamp() / (double)System.Diagnostics.Stopwatch.Frequency);
 
-        d["sleep"] = new PyBuiltinFunction("sleep", (_, args, _) =>
+        d["sleep"] = new PyBuiltinFunction("sleep", (interp, args, _) =>
         {
             double seconds = PyOps.AsDouble(args[0]);
             if (seconds < 0)
                 throw PyErr.ValueError("sleep length must be non-negative");
-            Thread.Sleep(TimeSpan.FromSeconds(seconds));
+            var wait = TimeSpan.FromSeconds(seconds);
+            // never sleeps past the call's time limit
+            if (interp.TimeLeft is { } left && left < wait) wait = left + TimeSpan.FromMilliseconds(1);
+            Thread.Sleep(wait);
+            interp.CheckDeadline();
             return PyNone.Instance;
         })
         {
             // PyEngine.RunAsync: wait without holding a thread (a browser has only one).
-            AsyncFn = async (_, args, _) =>
+            AsyncFn = async (interp, args, _) =>
             {
                 double seconds = PyOps.AsDouble(args[0]);
                 if (seconds < 0)
                     throw PyErr.ValueError("sleep length must be non-negative");
-                await Task.Delay(TimeSpan.FromSeconds(seconds));
+                var wait = TimeSpan.FromSeconds(seconds);
+                if (interp.TimeLeft is { } left && left < wait) wait = left + TimeSpan.FromMilliseconds(1);
+                await Task.Delay(wait);
+                interp.CheckDeadline();
                 return PyNone.Instance;
             },
         };

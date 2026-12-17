@@ -82,6 +82,7 @@ internal static class TorchSerialization
     /// The object pickle is read twice: once to learn the storages and where the data starts, once to build the tensors.</summary>
     public static object LoadLegacy(Interp interp, string path)
     {
+        interp.DemandHostAccess("torch.load");
         var all = File.ReadAllBytes(path);
         int pos = 0;
         var magic = RealPickle.Load(interp, all, "utf-8", null, pos, out pos);
@@ -160,6 +161,7 @@ internal static class TorchSerialization
     /// <summary>torch.load of a zip-format checkpoint.</summary>
     public static object LoadZip(Interp interp, string path)
     {
+        interp.DemandHostAccess("torch.load");
         using var zip = ZipFile.OpenRead(path);
         var pklEntry = zip.Entries.FirstOrDefault(e => e.FullName.EndsWith("data.pkl", StringComparison.Ordinal))
             ?? throw PyErr.RuntimeError("not a torch checkpoint (no data.pkl in the archive)");

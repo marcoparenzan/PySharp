@@ -113,6 +113,33 @@ pysharp repl
 The language coverage, verified scenarios and known gaps are in [README.md](README.md#what-the-language-supports) and
 [ROADMAP.md](ROADMAP.md). What is still undecided is in [OPENPOINTS.md](OPENPOINTS.md).
 
+## Running scripts you do not fully trust
+
+For a host that embeds the interpreter. Both limits are off by default. `PySharp.Interpreter` `2.6.1-net11-preview.7`
+and newer:
+
+```csharp
+var engine = new PyEngine(output);
+engine.Interp.AllowHostAccess = false;                   // only the modules that compute; no open
+engine.Importer.SearchPaths.Add(scriptsFolder);          // the only folder .py files are imported from
+engine.Interp.CallTimeLimit = TimeSpan.FromSeconds(2);   // for each call from the host
+engine.Interp.AllowedModules.Add("sys");                 // grant one more module: it grants what the module does
+```
+
+With `AllowHostAccess = false`:
+
+- imports are limited to `Interp.AllowedModules` (math, json, re, datetime, collections, itertools, numpy and the other
+  modules that only compute) and to `.py` files under `Importer.SearchPaths`, whatever the script does to `sys.path`;
+  these files obey the same limits;
+- `open`, the file functions of pandas, matplotlib, cv2 and torch, and the database `connect` functions raise
+  `PermissionError`;
+- `__subclasses__` and .NET reflection types from host objects are refused.
+
+A call over `CallTimeLimit` throws `PyTimeLimitException`, which the script cannot catch. The time is checked between
+statements, calls and comprehension steps, so one long operation (a sum over a huge `range`, a large array) is not
+interrupted. Memory is not limited, and what the methods of an object given by the host do is the host's business. This
+is not a sandbox for hostile code: for that, run it in a separate process or container.
+
 ## Build and test from source
 
 ```powershell

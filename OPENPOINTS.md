@@ -31,3 +31,8 @@ Suite-wide points are in [../ScienceSharp/OPENPOINTS.md](../ScienceSharp/OPENPOI
 
 - Interrupting a running script (cancellation token into the interpreter) is not possible yet; the adapter does not claim `LanguageCapabilities.Cancellation`.
 
+## Script limits (2026-12-17)
+
+- `AllowHostAccess` and `CallTimeLimit`: see USAGE.md. Not covered: memory, one long native operation, process
+  isolation. A module added to `AllowedModules` (or registered by a new plug-in) must call `DemandHostAccess` before it
+  reaches the computer. The limits have tests, not an independent security review.

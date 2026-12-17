@@ -71,9 +71,17 @@ public sealed class ClrMethod
 /// <summary>Marshalling between Python values and .NET values.</summary>
 public static class ClrMarshal
 {
+    /// <summary>Set while a script without host access runs: reflection types are not handed to it.</summary>
+    internal static readonly AsyncLocal<bool> Restricted = new();
+
+    private static object Refuse(object value) => throw PyErr.Raise(PyErr.PermissionErrorClass,
+        $"{value.GetType().Name}: .NET reflection is not allowed by the host of this script");
+
     /// <summary>Convert a .NET value coming from the host into a Python value.</summary>
     public static object ToPython(object? value) => value switch
     {
+        System.Reflection.MemberInfo or System.Reflection.Assembly or System.Reflection.Module or AppDomain
+            when Restricted.Value => Refuse(value),
         null => PyNone.Instance,
         // already a Python-native value: pass through unchanged
         PyNone or bool or BigInteger or double or string
@@ -673,6 +681,8 @@ public static class ClrExceptions
     public static PyRaise ToPython(Exception error)
     {
         if (error is PyRaise raise) return raise;
+        // the time limit is not the script's to catch
+        if (error is Interpretation.PyTimeLimitException) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(error).Throw();
         var cls = error switch
         {
             OperationCanceledException => PyErr.KeyboardInterruptClass,

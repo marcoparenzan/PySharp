@@ -93,6 +93,7 @@ public sealed partial class Interp
         var frame = new Frame(null, env, "<module>", module.FileName, 1);
         (_frames ??= new Stack<Frame>()).Push(frame);
         Trace?.Invoke(new TraceEvent(TraceEventKind.Call, frame.Name, frame.File, frame.Line, env, null));
+        EnterCall();
         try
         {
             foreach (var stmt in ast.Body)
@@ -105,6 +106,7 @@ public sealed partial class Interp
         }
         finally
         {
+            LeaveCall();
             _frames.Pop();
         }
     }
@@ -129,6 +131,7 @@ public sealed partial class Interp
 
     public void Exec(Stmt stmt, Env env)
     {
+        CheckDeadline();
         if (stmt.Line > 0 && _frames is { Count: > 0 })
         {
             var top = _frames.Peek();
@@ -1801,6 +1804,7 @@ public sealed partial class Interp
         var items = f.IsAsync ? IterateAsync(Eval(f.Iter, compEnv)) : PyOps.Iterate(this, Eval(f.Iter, compEnv));
         foreach (var item in items)
         {
+            CheckDeadline();
             AssignTo(f.Target, item, compEnv);
             if (f.Ifs.All(cond => PyOps.Truthy(this, Eval(cond, compEnv))))
             {
@@ -1914,12 +1918,15 @@ public sealed partial class Interp
             _callDepth--;
             throw new PyRaise(PyErr.MakeInstance(PyErr.RecursionErrorClass, "maximum recursion depth exceeded"));
         }
+        EnterCall();
         try
         {
+            CheckDeadline();
             return CallCore(callee, args, kwargs);
         }
         finally
         {
+            LeaveCall();
             _callDepth--;
         }
     }
@@ -3229,6 +3236,8 @@ public sealed partial class Interp
                     // `walk_subclasses` (a real recursive-tree walk over it), reachable from `import
                     // sqlalchemy`.
                     case "__subclasses__":
+                        // it reaches classes of modules that were never imported here (another engine in the process)
+                        DemandHostAccess("__subclasses__");
                         value = new PyBuiltinFunction("type.__subclasses__", (_, _, _) =>
                             new PyList(cls.DirectSubclasses.Cast<object>()));
                         return true;

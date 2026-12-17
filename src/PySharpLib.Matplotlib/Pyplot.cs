@@ -74,7 +74,7 @@ internal static class PlotUtil
             using var data = img.Encode(SKEncodedImageFormat.Jpeg, 95);
             bytes = data.ToArray();
         }
-        if (path is not null) File.WriteAllBytes(path, bytes);
+        if (path is not null) { interp.DemandHostAccess("savefig"); File.WriteAllBytes(path, bytes); }
         else if (!interp.TryCallMethod(target, "write", new object[] { new PyBytes(bytes) }, out _))
             throw PyErr.TypeError("savefig: fname must be a path or a binary file-like object");
         return PyNone.Instance;

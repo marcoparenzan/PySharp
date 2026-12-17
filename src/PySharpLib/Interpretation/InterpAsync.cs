@@ -48,6 +48,7 @@ public sealed partial class Interp
         var env = new Env(module) { IsGlobalScope = true };
         var frame = new Frame(null, env, "<module>", module.FileName, 1);
         Trace?.Invoke(new TraceEvent(TraceEventKind.Call, frame.Name, frame.File, frame.Line, env, null));
+        EnterCall();
         try
         {
             foreach (var stmt in ast.Body)
@@ -130,6 +131,7 @@ public sealed partial class Interp
 
     private async ValueTask ExecAsync(Stmt stmt, Env env, Frame frame)
     {
+        CheckDeadline();
         if (stmt.Line > 0)
         {
             frame.Line = stmt.Line;
@@ -287,6 +289,7 @@ public sealed partial class Interp
         }
         finally
         {
+            LeaveCall();
             await ExecStmtsAsync(t.Finally, env, frame);
         }
     }

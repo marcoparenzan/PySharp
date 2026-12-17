@@ -115,12 +115,14 @@ internal static partial class Cv2Module
         // ------------------------------------------------------------ I/O
         Def("imread", (i, a, k) =>
         {
+            i.DemandHostAccess("imread");
             var p = new Args("imread", i, a, k, "filename", "flags");
             var img = Cv.ImRead((string)p.Required(0), p.Int(1, 1));
             return img is null ? PyNone.Instance : A.Wrap(img);
         });
         Def("imwrite", (i, a, k) =>
         {
+            i.DemandHostAccess("imwrite");
             var p = new Args("imwrite", i, a, k, "filename", "img", "params");
             int[]? prms = p.Has(2) ? A.Doubles(p[2]!).Select(x => (int)x).ToArray() : null;
             return Cv.ImWrite((string)p.Required(0), A.Image(p.Required(1)), prms);

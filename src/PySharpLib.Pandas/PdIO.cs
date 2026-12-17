@@ -25,11 +25,13 @@ internal static class PdIO
         if (src is string path)
         {
             if (path.StartsWith("http://") || path.StartsWith("https://")) throw PyErr.NotImplementedError("read_csv from a URL");
+            i.DemandHostAccess("read_csv");
             if (!File.Exists(path)) throw PyErr.Raise(PyErr.FileNotFoundErrorClass, $"[Errno 2] No such file or directory: '{path}'");
             return File.ReadAllText(path, new UTF8Encoding(false)).TrimStart('﻿');
         }
         if (src is PyInstance pi && !pi.Class.Mro.Any(c => c.Dict.ContainsKey("read")))
         {
+            i.DemandHostAccess("read_csv");
             string p = PyOps.Str(i, src);
             if (File.Exists(p)) return File.ReadAllText(p, new UTF8Encoding(false)).TrimStart('﻿');
             throw PyErr.Raise(PyErr.FileNotFoundErrorClass, $"[Errno 2] No such file or directory: '{p}'");
@@ -258,10 +260,12 @@ internal static class PdIO
         if (target is null or PyNone) return text;
         if (target is string path)
         {
+            i.DemandHostAccess("to_csv");
             if (mode == "a") File.AppendAllText(path, text, new UTF8Encoding(false)); else File.WriteAllText(path, text, new UTF8Encoding(false));
             return PyNone.Instance;
         }
         if (target is PyInstance pi && pi.Class.Mro.Any(c => c.Dict.ContainsKey("write"))) { i.CallMethod(target, "write", new object[] { text }); return PyNone.Instance; }
+        i.DemandHostAccess("to_csv");
         var p2 = PyOps.Str(i, target);
         File.WriteAllText(p2, text, new UTF8Encoding(false));
         return PyNone.Instance;

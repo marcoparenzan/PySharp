@@ -121,6 +121,7 @@ public static class Psycopg2Module
         Add("__init__", (interp, a, kwargs) =>
         {
             var inst = (PyInstance)a[0];
+            interp.DemandHostAccess("psycopg2.connect");
             var builder = new NpgsqlConnectionStringBuilder { SslMode = SslMode.Prefer };
             if (a.Length > 1 && a[1] is string dsn)
                 ApplyDsn(builder, dsn);

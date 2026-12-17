@@ -7,7 +7,7 @@
   </PropertyGroup>
   <PropertyGroup>
     <PackageId>PySharp.JupyterSharp.Kernel</PackageId>
-    <Version>0.1.1-net11-preview.7</Version>
+    <Version>0.1.1-net11-preview.8</Version>
     <Authors>Marco Parenzan</Authors>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <Description>A JupyterSharp kernel plugin that runs Python cells on this repo's own PyEngine, with session state shared across cells.</Description>

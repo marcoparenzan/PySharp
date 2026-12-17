@@ -95,6 +95,7 @@ public static class Sqlite3Module
         Add("__init__", (interp, a, kwargs) =>
         {
             var inst = (PyInstance)a[0];
+            interp.DemandHostAccess("sqlite3.connect");
             string database = a.Length > 1 ? PyOps.Str(interp, a[1])
                 : kwargs is not null && kwargs.TryGetValue("database", out var dbv) ? PyOps.Str(interp, dbv)
                 : throw PyErr.TypeError("connect() missing required argument 'database' (pos 1)");

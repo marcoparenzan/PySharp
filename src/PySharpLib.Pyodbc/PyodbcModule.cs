@@ -73,6 +73,7 @@ public static class PyodbcModule
         Add("__init__", (interp, a, kwargs) =>
         {
             var inst = (PyInstance)a[0];
+            interp.DemandHostAccess("pyodbc.connect");
             var builder = new SqlConnectionStringBuilder();
             if (a.Length > 1 && a[1] is string raw)
                 ApplyRawConnectionString(builder, raw);

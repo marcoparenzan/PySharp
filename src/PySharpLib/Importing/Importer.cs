@@ -110,6 +110,9 @@ public sealed class Importer
     /// </summary>
     public PyModule ImportAbsolute(Interp interp, string absolute)
     {
+        if (!interp.AllowHostAccess)
+            DemandImportAllowed(interp, absolute);
+
         lock (_lock)
         {
             if (Modules.TryGet(absolute, out var cached))
@@ -138,6 +141,24 @@ public sealed class Importer
             parent = result;
         }
         return result!;
+    }
+
+    /// <summary>
+    /// The rule for a script without host access. A module registered by the host or the engine (C# or in-memory source)
+    /// must be in <see cref="Interp.AllowedModules"/>, also when it is already loaded. Anything else must be made of plain
+    /// names, so that it can only be found under the host's <see cref="SearchPaths"/>.
+    /// </summary>
+    private void DemandImportAllowed(Interp interp, string absolute)
+    {
+        var parts = absolute.Split('.');
+        for (int i = 0; i < parts.Length; i++)
+        {
+            string prefix = string.Join(".", parts[..(i + 1)]);
+            bool registered = _builtinFactories.ContainsKey(prefix) || _sourceModules.ContainsKey(prefix);
+            bool plain = parts[i].Length > 0 && parts[i].All(c => char.IsLetterOrDigit(c) || c == '_');
+            if (!plain || (registered && !interp.IsModuleAllowed(prefix)))
+                throw PyErr.ModuleNotFoundError($"No module named '{absolute}' (not allowed by the host of this script)");
+        }
     }
 
     /// <summary>
@@ -187,7 +208,8 @@ public sealed class Importer
 
         // 2. file system
         string relPath = absolute.Replace('.', Path.DirectorySeparatorChar);
-        foreach (var searchPath in AllSearchPaths())
+        // without host access only the folders the host listed, not what the script adds to sys.path
+        foreach (var searchPath in interp.AllowHostAccess ? AllSearchPaths() : SearchPaths)
         {
             string packageInit = Path.Combine(searchPath, relPath, "__init__.py");
             string moduleFile = Path.Combine(searchPath, relPath + ".py");
@@ -205,7 +227,7 @@ public sealed class Importer
         // `_SixMetaPathImporter` (`six.moves` and its submodules, e.g. `from six.moves import
         // _thread`) — reachable once `pg8000`'s own `python-dateutil` dependency imports `six`
         // (ORM_PLAN.md).
-        if (Modules.TryGet("sys", out var sysMod) && sysMod is PyModule sysModule
+        if (interp.AllowHostAccess && Modules.TryGet("sys", out var sysMod) && sysMod is PyModule sysModule
             && sysModule.Dict.TryGet("meta_path", out var mp) && mp is PyList metaPath)
         {
             foreach (var finder in metaPath.Items)

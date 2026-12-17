@@ -153,7 +153,7 @@ public sealed class PyGenerator
             {
                 var err = _error;
                 _error = null;
-                throw err is PyRaise ? err : new PyRaise(PyErr.MakeInstance(PyErr.RuntimeErrorClass, err.Message));
+                throw err is PyRaise or Interpretation.PyTimeLimitException ? err : new PyRaise(PyErr.MakeInstance(PyErr.RuntimeErrorClass, err.Message));
             }
             return false;
         }
