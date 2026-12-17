@@ -98,6 +98,7 @@ public static class JsonModule
 
     private static void Serialize(Interp interp, object value, StringBuilder sb, int? indent, int depth)
     {
+        StackGuard.Check();
         switch (value)
         {
             case PyNone:

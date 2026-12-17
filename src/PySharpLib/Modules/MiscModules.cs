@@ -678,6 +678,8 @@ public static class MiscModules
 
     private static object DeepCopy(Interp interp, object o, Dictionary<object, object> memo)
     {
+        StackGuard.Check();
+        interp.CheckDeadline();
         if (o is PyList or PyDict or PySet or PyInstance && memo.TryGetValue(o, out var done)) return memo[o];
         switch (o)
         {

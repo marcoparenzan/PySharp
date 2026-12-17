@@ -431,7 +431,7 @@ public static class BuiltinsFactory
                 PyList l => l.Items.ToList(),
                 PyTuple t => t.Items.ToList(),
                 string s => s.Reverse().Select(c => (object)c.ToString()).ToList(),
-                PyRange r => r.Enumerate().ToList(),
+                PyRange => PyOps.Iterate(interp, args[0]).ToList(),
                 _ => PyOps.Iterate(interp, args[0]).ToList(),
             };
             if (args[0] is not string)
@@ -1007,6 +1007,7 @@ public static class BuiltinsFactory
 
     internal static bool IsInstance(object obj, object classInfo)
     {
+        if (classInfo is PyTuple) StackGuard.Check();
         switch (classInfo)
         {
             case PyTuple t:
@@ -1057,6 +1058,7 @@ public static class BuiltinsFactory
 
     internal static bool IsSubclass(PyClass cls, object classInfo)
     {
+        if (classInfo is PyTuple) StackGuard.Check();
         switch (classInfo)
         {
             case PyTuple t:

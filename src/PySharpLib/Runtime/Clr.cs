@@ -74,6 +74,9 @@ public static class ClrMarshal
     /// <summary>Set while a script without host access runs: reflection types are not handed to it.</summary>
     internal static readonly AsyncLocal<bool> Restricted = new();
 
+    /// <summary>The time limit of the running call, for regular expressions: one match is a single .NET operation.</summary>
+    internal static readonly AsyncLocal<TimeSpan?> RegexTimeout = new();
+
     private static object Refuse(object value) => throw PyErr.Raise(PyErr.PermissionErrorClass,
         $"{value.GetType().Name}: .NET reflection is not allowed by the host of this script");
 
@@ -683,6 +686,9 @@ public static class ClrExceptions
         if (error is PyRaise raise) return raise;
         // the time limit is not the script's to catch
         if (error is Interpretation.PyTimeLimitException) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(error).Throw();
+        // a regular expression that ran to the call's time limit
+        if (error is System.Text.RegularExpressions.RegexMatchTimeoutException timeout)
+            throw new Interpretation.PyTimeLimitException(timeout.MatchTimeout);
         var cls = error switch
         {
             OperationCanceledException => PyErr.KeyboardInterruptClass,
@@ -701,7 +707,8 @@ public static class ClrExceptions
             _ => PyErr.RuntimeErrorClass,
         };
         var result = PyErr.Raise(cls, $"{error.GetType().Name}: {error.Message}");
-        result.Value.Dict["clr_exception"] = new ClrObject(error);
+        // without host access the script gets the message only: the .NET object would show paths and internals
+        if (!ClrMarshal.Restricted.Value) result.Value.Dict["clr_exception"] = new ClrObject(error);
         return result;
     }
 }

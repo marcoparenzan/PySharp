@@ -257,7 +257,14 @@ public sealed partial class Interp
             bool completed = false;
             try
             {
-                await ExecStmtsAsync(t.Body, env, frame);
+                try
+                {
+                    await ExecStmtsAsync(t.Body, env, frame);
+                }
+                catch (Exception e) when (t.Handlers.Count > 0 && IsUnexpected(e))
+                {
+                    throw ClrExceptions.ToPython(e);
+                }
                 completed = true;
             }
             catch (PyRaise ex)
@@ -286,6 +293,10 @@ public sealed partial class Interp
             }
             if (completed)
                 await ExecStmtsAsync(t.OrElse, env, frame);
+        }
+        catch (Exception e) when (IsUnexpected(e))
+        {
+            throw ClrExceptions.ToPython(e);
         }
         finally
         {

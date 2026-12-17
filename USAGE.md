@@ -115,7 +115,7 @@ The language coverage, verified scenarios and known gaps are in [README.md](READ
 
 ## Running scripts you do not fully trust
 
-For a host that embeds the interpreter. Both limits are off by default. `PySharp.Interpreter` `2.6.1-net11-preview.7`
+For a host that embeds the interpreter. Both limits are off by default. `PySharp.Interpreter` `2.6.1-net11-preview.8`
 and newer:
 
 ```csharp
@@ -136,9 +136,25 @@ With `AllowHostAccess = false`:
 - `__subclasses__` and .NET reflection types from host objects are refused.
 
 A call over `CallTimeLimit` throws `PyTimeLimitException`, which the script cannot catch. The time is checked between
-statements, calls and comprehension steps, so one long operation (a sum over a huge `range`, a large array) is not
-interrupted. Memory is not limited, and what the methods of an object given by the host do is the host's business. This
-is not a sandbox for hostile code: for that, run it in a separate process or container.
+statements, calls, comprehension steps and each item a built-in function takes from an iterable, and it is the match
+timeout of regular expressions. Under either limit, integers over a million bits are refused. One long operation on data
+already in memory (padding or joining a huge string, a large array) is still not interrupted. Memory is not limited, and
+what the methods of an object given by the host do is the host's business. This is not a sandbox for hostile code: for
+that, run it in a separate process or container.
+
+## What the host has to catch
+
+`Run`, `RunAsync`, `RunModule` and `Call` throw:
+
+| Exception | When |
+| --- | --- |
+| `PySyntaxError` | the source does not parse |
+| `PyRaise` | any Python exception, including an internal .NET error (as `RuntimeError`, `OverflowError`, …) and too deep recursion or nesting (`RecursionError`), with or without limits |
+| `PyTimeLimitException` | the call ran over `CallTimeLimit` |
+| `OperationCanceledException` | the host cancelled |
+
+Without the limits, a `PyRaise` made from a .NET error carries the original in `clr_exception`. A script can catch these
+errors with `except`. An error PySharp does not turn into one of these is a defect: please report it.
 
 ## Build and test from source
 

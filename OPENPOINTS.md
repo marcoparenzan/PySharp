@@ -36,3 +36,6 @@ Suite-wide points are in [../ScienceSharp/OPENPOINTS.md](../ScienceSharp/OPENPOI
 - `AllowHostAccess` and `CallTimeLimit`: see USAGE.md. Not covered: memory, one long native operation, process
   isolation. A module added to `AllowedModules` (or registered by a new plug-in) must call `DemandHostAccess` before it
   reaches the computer. The limits have tests, not an independent security review.
+- Second pass (2026-12-17), by the same author, with hostile scripts: deep nesting ended the host process, native loops,
+  regular expressions and huge integers ignored the time limit, and internal .NET errors reached the host. Fixed, with
+  tests. Still open: single operations on large data, memory, and a review by someone else.

@@ -110,8 +110,10 @@ public sealed class PyGenerator
 
             var callerLogicalThread = LogicalThread.Current;
             var callerRunningLoop = PyEventLoop.Running;
+            var depth = Interpretation.Interp.CallDepth + 1;
             _thread = new Thread(() =>
             {
+                Interpretation.Interp.CallDepth = depth;
                 LogicalThread.Adopt(callerLogicalThread);
                 PyEventLoop.AdoptRunning(callerRunningLoop);
                 _current = this;

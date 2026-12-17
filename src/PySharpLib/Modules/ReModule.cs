@@ -399,7 +399,9 @@ public static class ReModule
         Regex regex;
         try
         {
-            regex = new Regex(RewriteAstralCharClasses(TranslatePattern(workingPattern)), opts);
+            regex = ClrMarshal.RegexTimeout.Value is { } limit
+                ? new Regex(RewriteAstralCharClasses(TranslatePattern(workingPattern)), opts, limit)
+                : new Regex(RewriteAstralCharClasses(TranslatePattern(workingPattern)), opts);
         }
         catch (ArgumentException ex)
         {

@@ -141,6 +141,8 @@ public static class PyOps
     /// <summary>Python equality for builtin types (instances use identity; __eq__ is handled by Interp.RichCompare).</summary>
     public static bool PyEquals(object a, object b)
     {
+        // containers only: they are what nests, and raising the error itself compares strings
+        if (a is PyList or PyTuple or PyDict or PySet or PyFrozenSet) StackGuard.Check();
         // The identity fast path is correct for every builtin type EXCEPT `double`: real Python
         // (real CPython included) never short-circuits `==` on identity at the language level —
         // `x = float('nan'); x == x` is really `False`, IEEE 754's NaN-never-equals-itself holding
@@ -256,7 +258,13 @@ public static class PyOps
         return false;
     }
 
-    public static int PyHash(object o) => o switch
+    public static int PyHash(object o)
+    {
+        if (o is PyTuple or PyFrozenSet) StackGuard.Check(); // containers are what nests
+        return PyHashCore(o);
+    }
+
+    private static int PyHashCore(object o) => o switch
     {
         PyNone => 0,
         bool b => b ? 1 : 0,
@@ -299,6 +307,7 @@ public static class PyOps
 
     public static string Repr(Interp interp, object o)
     {
+        if (o is PyList or PyTuple or PyDict or PySet or PyFrozenSet) StackGuard.Check();
         switch (o)
         {
             case PyNone: return "None";
@@ -524,6 +533,7 @@ public static class PyOps
     /// <summary>Advances the iterator. False if exhausted (StopIteration absorbed).</summary>
     public static bool IterNext(Interp interp, object iter, out object value)
     {
+        interp.CheckDeadline(); // native loops (sum, list, sorted, max…) come through here
         switch (iter)
         {
             case PyIterator it:

@@ -25,10 +25,11 @@ public static class ContextVarsModule
     private const string DefaultKey = "__default__";
     private const string HasDefaultKey = "__has_default__";
 
+    // before TokenClass: static fields are set in the order they are written, and the class holds this one
+    public static readonly PyInstance MissingSentinel = new(new PyClass("Token.MISSING", new List<PyClass>()));
     public static readonly PyClass TokenClass = BuildTokenClass();
     public static readonly PyClass ContextVarClass = BuildContextVarClass();
     public static readonly PyClass ContextClass = BuildContextClass();
-    public static readonly PyInstance MissingSentinel = new(new PyClass("Token.MISSING", new List<PyClass>()));
 
     public static PyModule Create()
     {

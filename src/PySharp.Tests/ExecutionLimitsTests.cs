@@ -142,6 +142,120 @@ public sealed class ExecutionLimitsTests
         Assert.Equal("6", output.ToString().Trim());
     }
 
+    [Fact]
+    public void NoAttributeOfTheAllowedModulesIsADotNetNull()
+    {
+        var engine = Restricted();
+        PySharpLib.Numpy.NumpyRegistration.Register(engine.Importer);
+        PySharpLib.Pandas.PandasRegistration.Register(engine.Importer);
+        PySharpLib.Sqlite3.Sqlite3Registration.Register(engine.Importer);
+        PySharpLib.Matplotlib.MatplotlibRegistration.Register(engine.Importer);
+        foreach (var module in new[] { "pandas", "sqlite3", "matplotlib", "socket", "datetime", "pathlib", "os" })
+            engine.Interp.AllowedModules.Add(module);
+        var nulls = new List<string>();
+        var seen = new HashSet<object>(ReferenceEqualityComparer.Instance);
+
+        void Walk(PyDict members, string path, int level)
+        {
+            foreach (var (key, value) in members.Entries.ToList())
+            {
+                var name = $"{path}.{key}";
+                if (value is null) nulls.Add(name);
+                else if (level < 3 && seen.Add(value))
+                {
+                    if (value is PyModule m) Walk(m.Dict, name, level + 1);
+                    else if (value is PyClass c) Walk(c.Dict, name, level + 1);
+                    else if (value is PyInstance i) Walk(i.Dict, name, level + 1);
+                }
+            }
+        }
+
+        foreach (var name in engine.Interp.AllowedModules)
+            Walk(engine.Importer.ImportAbsolute(engine.Interp, name).Dict, name, 1);
+
+        Assert.Empty(nulls);
+    }
+
+    [Fact]
+    public void TheMissingTokenOfContextVarsIsAnObject()
+        => Restricted().Run("import contextvars\ntype(contextvars.Token.MISSING)");
+
+    [Theory]
+    [InlineData("x = []\nfor i in range(200000):\n    x = [x]\nrepr(x)")]
+    [InlineData("a = []\nb = []\nfor i in range(200000):\n    a = [a]\n    b = [b]\na == b")]
+    [InlineData("import json\nx = []\nfor i in range(200000):\n    x = [x]\njson.dumps(x)")]
+    [InlineData("import copy\nx = []\nfor i in range(200000):\n    x = [x]\ncopy.deepcopy(x)")]
+    [InlineData("x = ()\nfor i in range(200000):\n    x = (x,)\nd = {x: 1}")]
+    [InlineData("t = int\nfor i in range(200000):\n    t = (t,)\nisinstance(1, t)")]
+    [InlineData("exec('x = ' + '(' * 100000 + '1' + ')' * 100000)")]
+    public void DeepNestingRaisesInsteadOfEndingTheProcess(string code)
+    {
+        // without any limit: a stack overflow would take the host with it
+        var error = Assert.Throws<PyRaise>(() => new PyEngine(TextWriter.Null).Run(code));
+        Assert.Contains("RecursionError", error.Message);
+    }
+
+    [Theory]
+    [InlineData("x = sum(range(10**11))")]
+    [InlineData("x = list(range(10**10))")]
+    [InlineData("x = sorted(range(10**10))")]
+    [InlineData("x = max(range(10**11), key=lambda v: v)")]
+    [InlineData("x = reversed(range(10**10))")]
+    [InlineData("import re\nre.match('(a+)+$', 'a' * 40 + '!')")]
+    public void NativeLoopsAndRegexesStopAtTheTimeLimit(string code)
+    {
+        var engine = new PyEngine(TextWriter.Null);
+        engine.Interp.CallTimeLimit = TimeSpan.FromMilliseconds(300);
+        Assert.Throws<PyTimeLimitException>(() => engine.Run(code));
+    }
+
+    [Theory]
+    [InlineData("x = 10 ** 10 ** 9")]
+    [InlineData("x = pow(10, 10 ** 9)")]
+    [InlineData("import math\nx = math.factorial(10 ** 6)")]
+    [InlineData("x = 1 << 10 ** 9")]
+    [InlineData("x = 3\nfor i in range(64):\n    x = x * x")]
+    public void HugeIntegersAreRefusedUnderALimit(string code)
+    {
+        var error = Assert.Throws<PyRaise>(() => Restricted().Run(code));
+        Assert.Contains("integer too large", error.Message);
+    }
+
+    [Theory]
+    [InlineData("-")]
+    [InlineData("not ")]
+    public void ALongChainOfOperatorsDoesNotEndTheProcess(string operation)
+    {
+        try { new PyEngine(TextWriter.Null).Run($"exec('x = ' + '{operation}' * 100000 + '1')"); }
+        catch (PyRaise) { } // RecursionError is as good as a result
+    }
+
+    [Fact]
+    public void UnexpectedDotNetErrorsArePythonErrors()
+    {
+        var output = new StringWriter();
+        Restricted(output).Run("try:\n    x = 'a' * 10**10\nexcept Exception as e:\n    print('caught')");
+        Assert.Equal("caught", output.ToString().Trim());
+        Assert.Throws<PyRaise>(() => Restricted().Run("x = 'a' * 10**10"));
+    }
+
+    [Fact]
+    public void RecursionInsideExceptHandlersDoesNotEndTheProcess()
+    {
+        var engine = new PyEngine(TextWriter.Null);
+        engine.Interp.CallTimeLimit = TimeSpan.FromSeconds(2);
+        const string code = "def f():\n    try:\n        f()\n    except RecursionError:\n        f()\nf()";
+        var error = Record.Exception(() => engine.Run(code));
+        Assert.True(error is PyRaise or PyTimeLimitException, error?.GetType().Name);
+    }
+
+    [Fact]
+    public void RecursiveGeneratorsHaveTheSameDepthLimit()
+    {
+        var error = Assert.Throws<PyRaise>(() => Restricted().Run("def g(n):\n    yield from g(n + 1)\nnext(g(0))"));
+        Assert.Contains("recursion", error.Message);
+    }
+
     public sealed class HostObject { public int Value => 5; }
 
     [Theory]

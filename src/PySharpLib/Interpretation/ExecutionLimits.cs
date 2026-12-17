@@ -72,6 +72,7 @@ public sealed partial class Interp
         _deadline = CallTimeLimit is { } limit ? Stopwatch.GetTimestamp() + (long)(limit.TotalSeconds * Stopwatch.Frequency) : 0;
         _restrictedBefore = ClrMarshal.Restricted.Value;
         ClrMarshal.Restricted.Value = !AllowHostAccess;
+        ClrMarshal.RegexTimeout.Value = CallTimeLimit;
     }
 
     private void LeaveCall()
@@ -85,6 +86,22 @@ public sealed partial class Interp
     {
         if (_deadline != 0 && Stopwatch.GetTimestamp() > _deadline)
             throw new PyTimeLimitException(CallTimeLimit ?? TimeSpan.Zero);
+    }
+
+    /// <summary>
+    /// A .NET exception that is not the interpreter's own control flow: the script gets it as a Python exception, and so
+    /// does the host. The time limit and cancellation stay what they are.
+    /// </summary>
+    internal static bool IsUnexpected(Exception e) => e is not (PyRaise or PyTimeLimitException or BreakSignal
+        or ContinueSignal or ReturnSignal or OperationCanceledException or PySyntaxError);
+
+    private const long MaxBoundedBits = 1_000_000;
+
+    /// <summary>Under a limit, refuses an integer so large that the one operation that makes it could run for minutes.</summary>
+    internal void DemandSmallInteger(long bits)
+    {
+        if ((_deadline != 0 || !AllowHostAccess) && (bits > MaxBoundedBits || bits < 0))
+            throw PyErr.Raise(PyErr.MemoryErrorClass, "integer too large for a script with limits");
     }
 
     /// <summary>The time left to the running call, or null when there is no limit.</summary>

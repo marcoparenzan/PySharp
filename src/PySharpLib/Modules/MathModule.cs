@@ -135,14 +135,18 @@ public static class MathModule
             }
             return l;
         });
-        d["factorial"] = new PyBuiltinFunction("factorial", (_, a, _) =>
+        d["factorial"] = new PyBuiltinFunction("factorial", (interp, a, _) =>
         {
             var n = PyOps.AsBigInt(a[0], "factorial");
             if (n < 0)
                 throw PyErr.ValueError("factorial() not defined for negative values");
             BigInteger r = 1;
             for (BigInteger i = 2; i <= n; i++)
+            {
+                interp.CheckDeadline();
+                interp.DemandSmallInteger((long)r.GetBitLength() + 64);
                 r *= i;
+            }
             return r;
         });
 

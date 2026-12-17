@@ -104,6 +104,10 @@ public sealed partial class Interp
             RecordFrame(ex, frame);
             throw;
         }
+        catch (Exception e) when (IsUnexpected(e))
+        {
+            throw ClrExceptions.ToPython(e);
+        }
         finally
         {
             LeaveCall();
@@ -1003,7 +1007,14 @@ public sealed partial class Interp
             bool completed = false;
             try
             {
-                ExecStmts(t.Body, env);
+                try
+                {
+                    ExecStmts(t.Body, env);
+                }
+                catch (Exception e) when (t.Handlers.Count > 0 && IsUnexpected(e))
+                {
+                    throw ClrExceptions.ToPython(e); // so that the script's own except can handle it
+                }
                 completed = true;
             }
             catch (PyRaise ex)
@@ -1530,6 +1541,7 @@ public sealed partial class Interp
 
     public object Eval(Expr expr, Env env)
     {
+        StackGuard.Check();
         switch (expr)
         {
             case IntLit i: return i.Value;
@@ -1911,6 +1923,15 @@ public sealed partial class Interp
     private static int _callDepth;
     private const int MaxCallDepth = 1000;
 
+    private BigInteger ShiftLeft(BigInteger x, int by)
+    {
+        DemandSmallInteger((long)x.GetBitLength() + by);
+        return x << by;
+    }
+
+    /// <summary>The depth of this thread; a generator's own thread starts from the depth of whoever starts it.</summary>
+    internal static int CallDepth { get => _callDepth; set => _callDepth = value; }
+
     public object Call(object callee, object[] args, Dictionary<string, object>? kwargs = null)
     {
         if (++_callDepth > MaxCallDepth)
@@ -1922,7 +1943,12 @@ public sealed partial class Interp
         try
         {
             CheckDeadline();
+            StackGuard.Check(); // calls made inside except handlers keep the frames below them on the stack
             return CallCore(callee, args, kwargs);
+        }
+        catch (Exception e) when (IsUnexpected(e))
+        {
+            throw ClrExceptions.ToPython(e);
         }
         finally
         {
@@ -2722,6 +2748,7 @@ public sealed partial class Interp
             {
                 var x = PyOps.AsBigInt(a, op);
                 var y = PyOps.AsBigInt(b, op);
+                if (op == "*") DemandSmallInteger((long)x.GetBitLength() + (long)y.GetBitLength());
                 return op switch { "+" => x + y, "-" => x - y, _ => x * y };
             }
             case "//" when isFloat:
@@ -2769,6 +2796,7 @@ public sealed partial class Interp
                         if (x == BigInteger.MinusOne) return y.IsEven ? BigInteger.One : BigInteger.MinusOne;
                         if (y > int.MaxValue)
                             throw PyErr.OverflowError("exponent too large to compute");
+                        DemandSmallInteger((long)x.GetBitLength() * (long)y);
                         return BigInteger.Pow(x, (int)y);
                     }
                     // esponente negativo: risultato float (es. 2 ** -1)
@@ -2789,7 +2817,7 @@ public sealed partial class Interp
                 var y = PyOps.AsBigInt(b, op);
                 return op switch
                 {
-                    "<<" => x << (int)y,
+                    "<<" => ShiftLeft(x, (int)y),
                     ">>" => x >> (int)y,
                     "&" => x & y,
                     "|" => x | y,

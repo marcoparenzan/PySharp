@@ -932,6 +932,7 @@ public sealed class Parser
     /// <summary>test: or_test ['if' or_test 'else' test] | lambda.</summary>
     private Expr ParseTest()
     {
+        Runtime.StackGuard.Check();
         if (Cur.Is(TokenKind.Keyword, "lambda"))
             return ParseLambda();
         var e = ParseOr();
@@ -988,6 +989,7 @@ public sealed class Parser
 
     private Expr ParseNot()
     {
+        Runtime.StackGuard.Check();
         if (Cur.Is(TokenKind.Keyword, "not"))
         {
             var t = Cur;
@@ -1108,6 +1110,7 @@ public sealed class Parser
 
     private Expr ParseFactor()
     {
+        Runtime.StackGuard.Check();
         if (Cur.Kind == TokenKind.Op && Cur.Text is "+" or "-" or "~")
         {
             var t = Cur;
