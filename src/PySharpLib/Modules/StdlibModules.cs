@@ -83,6 +83,7 @@ public static class StdlibModules
         importer.RegisterBuiltin("logging", _ => LoggingModule.Create());
         importer.RegisterBuiltin("ctypes", _ => CtypesModule.Create());
         importer.RegisterBuiltin("math", _ => MathModule.Create());
+        importer.RegisterSourceModule("cmath", CMathModule.Source);
         importer.RegisterBuiltin("decimal", _ => DecimalModule.Create());
         importer.RegisterBuiltin("mathema", _ => MathemaModule.Create());
         importer.RegisterBuiltin("pysharp_signing", _ => SigningModule.Create());

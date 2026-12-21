@@ -63,6 +63,20 @@ Validated by a suite of **628 tests** (unit + RustPython conformance corpus).
 
 ---
 
+## Modules for science notebooks
+
+The PySharp kernel for JupyterSharp also offers `scipy` (a small subset: ODEs, quadrature, root finding, `expm`, `lfilter`, windows), `circuits` (schematics and DC, AC, transient analysis), `cmath` and `IPython.display`:
+
+```python
+from circuits import circuit_dc
+r = circuit_dc(['V1 in 0 10', 'R1 in out 1k', 'R2 out 0 1k'])
+print(r.v['out'])          # 5.0
+```
+
+The complete list is in [RELEASE_NOTES.md](RELEASE_NOTES.md); the electronics course in `Courses/Electronics` uses them in every lesson.
+
+---
+
 ## Why "from scratch" and not pythonnet/CSnakes
 
 The choice is deliberate: **the interpreter itself is the product**, meant to become a standalone

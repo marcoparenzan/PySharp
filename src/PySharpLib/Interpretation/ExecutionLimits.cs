@@ -29,7 +29,7 @@ public sealed partial class Interp
 
     private static readonly string[] DefaultAllowedModules =
     [
-        "__future__", "abc", "array", "base64", "binascii", "bisect", "builtins", "calendar", "collections", "colorsys",
+        "__future__", "abc", "array", "base64", "binascii", "bisect", "builtins", "calendar", "cmath", "collections", "colorsys",
         "contextlib", "contextvars", "copy", "dataclasses", "datetime", "decimal", "enum", "errno", "fnmatch", "functools",
         "hashlib", "heapq", "hmac", "html", "io", "ipaddress", "itertools", "json", "keyword", "math", "numbers", "numpy",
         "operator", "queue", "random", "re", "secrets", "shlex", "string", "struct", "textwrap", "time", "typing",

@@ -4,6 +4,18 @@ Versions follow the development milestones. Dates are completion dates.
 
 ---
 
+## Unreleased — modules for science notebooks
+
+Found while writing PySharp versions of the 149 lessons of the electronics course. Covered by `M24_Science/ScienceModulesTests.cs`.
+
+- **`scipy`** (new package `PySharp.Scipy`, written in Python): `integrate.solve_ivp` (Dormand-Prince), `quad`, `cumulative_trapezoid`; `optimize.brentq`, `fsolve`; `linalg.expm`; `signal.lfilter` and `signal.windows` (`hann`, `hamming`, `blackman`). This is a small subset of SciPy.
+- **`circuits`** (new package `PySharp.Circuits`): `schematic`, `circuit_dc`, `circuit_ac`, `circuit_tran` over MathemaSharp.Circuits and PlotSharp.
+- **`cmath`** added.
+- **numpy:** complex `solve`, `inv`, `det`, `matrix_rank`, `cumsum`, `cumprod`; `polyval`, `roots`, `poly`, `polyfit`, `interp`, `logspace`, `append`, `ix_`, `flatnonzero`, `column_stack`, `unwrap`; `repeat` with one count per element.
+- **`complex()`** of complex arguments was wrong (the imaginary part was dropped); `complex ** int` and `number ** complex` now work.
+- **matplotlib:** `colorbar` accepts the result of `contourf`; `legend` on long lines is no longer quadratic (NDSharp.Plot 2.6.3-net11-preview.8).
+- **Kernel:** `IPython.display` (`display`, `HTML`, `SVG`, `Audio`).
+
 ## Unreleased — stdlib gaps found by a long-running IoT device agent
 
 Found while running the AzureIoTForge device agent (DPS + MQTT + twin + hot-swappable payload) under PySharp. All are plain CPython behaviour; covered by `M6_Stdlib/DeviceRuntimeGapsTests.cs`.

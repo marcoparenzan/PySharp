@@ -38,6 +38,23 @@ public static class ComplexType
         _ => null,
     };
 
+    /// <summary>As in CPython a small whole exponent is a repeated multiplication, so that 1j ** 2 is exactly -1.</summary>
+    private static Complex Power(Complex x, Complex y)
+    {
+        if (y.Imaginary != 0 || y.Real != Math.Floor(y.Real) || Math.Abs(y.Real) > 100)
+        {
+            if (x == Complex.Zero && (y.Real < 0 || y.Imaginary != 0))
+                throw PyErr.Raise(PyErr.ZeroDivisionErrorClass, "zero to a negative or complex power");
+            return Complex.Pow(x, y);
+        }
+        Complex result = Complex.One, square = x;
+        for (int n = (int)Math.Abs(y.Real); n > 0; n >>= 1, square *= square)
+            if ((n & 1) != 0) result *= square;
+        if (y.Real >= 0) return result;
+        if (result == Complex.Zero) throw PyErr.Raise(PyErr.ZeroDivisionErrorClass, "zero to a negative or complex power");
+        return Complex.One / result;
+    }
+
     private static PyClass Build()
     {
         var cls = new PyClass("complex", new List<PyClass>());
@@ -46,23 +63,20 @@ public static class ComplexType
         Add("__init__", (_, a, kwargs) =>
         {
             var inst = (PyInstance)a[0];
-            double real = 0, imag = 0;
+            // as in CPython the result is first + second * 1j, where each argument may itself be complex
+            Complex value = Complex.Zero;
             if (a.Length > 1)
             {
-                if (a[1] is string s)
-                {
-                    var parsed = ParseComplex(s);
-                    real = parsed.Real;
-                    imag = parsed.Imaginary;
-                }
-                else
-                {
-                    real = ToComplex(a[1])?.Real ?? throw PyErr.TypeError("complex() first argument must be a string or a number");
-                }
+                value = a[1] is string s
+                    ? ParseComplex(s)
+                    : ToComplex(a[1]) ?? throw PyErr.TypeError("complex() first argument must be a string or a number");
             }
             if (a.Length > 2)
-                imag = ToComplex(a[2])?.Real ?? throw PyErr.TypeError("complex() second argument must be a number");
-            inst.Dict[ValueKey] = new Complex(real, imag);
+            {
+                var second = ToComplex(a[2]) ?? throw PyErr.TypeError("complex() second argument must be a number");
+                value = new Complex(value.Real - second.Imaginary, value.Imaginary + second.Real);
+            }
+            inst.Dict[ValueKey] = value;
             return PyNone.Instance;
         });
 
@@ -83,6 +97,8 @@ public static class ComplexType
         Arith("__rmul__", (x, y) => x * y, reflected: true);
         Arith("__truediv__", (x, y) => x / y);
         Arith("__rtruediv__", (x, y) => x / y, reflected: true);
+        Arith("__pow__", Power);
+        Arith("__rpow__", Power, reflected: true);
 
         Add("__neg__", (_, a, _) => Make(-Value(a[0])));
         Add("__pos__", (_, a, _) => Make(Value(a[0])));

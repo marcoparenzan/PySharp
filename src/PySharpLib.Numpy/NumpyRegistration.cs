@@ -20,7 +20,21 @@ public static class NumpyRegistration
         // `import numpy.linalg` and `numpy.linalg` after `import numpy` give the same module.
         PyModule? numpy = null;
         PyModule Numpy() => numpy ??= NumpyModule.Create();
-        importer.RegisterBuiltin("numpy", _ => Numpy());
+        var extended = false;
+        using (var stream = typeof(NumpyRegistration).Assembly.GetManifestResourceStream("extras.py")!)
+        using (var reader = new StreamReader(stream))
+            importer.RegisterSourceModule("numpy._extras", reader.ReadToEnd());
+        importer.RegisterBuiltin("numpy", interp =>
+        {
+            var module = Numpy();
+            if (!extended)
+            {
+                extended = true;                              // the extras import numpy themselves
+                importer.Modules["numpy"] = module;
+                importer.Import(interp, "numpy._extras", 0, module);
+            }
+            return module;
+        });
         NumpyPickle.Register(importer, Numpy);
         foreach (var sub in new[] { "linalg", "random", "fft" })
         {

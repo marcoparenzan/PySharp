@@ -211,7 +211,7 @@ internal static class Modules
             if (args.Length == 0 && kw.Get("mappable") is null)
             {
                 var ax = CurrentAxes();
-                var art = ax.Artists.LastOrDefault(x => x is ImageArtist or Scatter) ?? throw PyErr.RuntimeError("No mappable was found to use for colorbar creation.");
+                var art = ax.Artists.LastOrDefault(x => x is ImageArtist or Scatter or ContourArtist) ?? throw PyErr.RuntimeError("No mappable was found to use for colorbar creation.");
                 args = new[] { Classes.W(art) };
             }
             var d = k is null ? new Dictionary<string, object>() : new Dictionary<string, object>(k);

@@ -7,7 +7,7 @@
   </PropertyGroup>
   <PropertyGroup>
     <PackageId>PySharp.JupyterSharp.Kernel</PackageId>
-    <Version>0.1.1-net11-preview.10</Version>
+    <Version>0.1.1-net11-preview.11</Version>
     <Authors>Marco Parenzan</Authors>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <Description>A JupyterSharp kernel plugin that runs Python cells on this repo's own PyEngine, with session state shared across cells.</Description>
@@ -27,6 +27,9 @@
     <ProjectReference Include="..\PySharpLib.Pandas\PySharpLib.Pandas.csproj" />
     <ProjectReference Include="..\PySharpLib.Matplotlib\PySharpLib.Matplotlib.csproj" />
     <ProjectReference Include="..\PySharpLib.Torch\PySharpLib.Torch.csproj" />
+    <ProjectReference Include="..\PySharpLib.Scipy\PySharpLib.Scipy.csproj" />
+    <ProjectReference Include="..\PySharpLib.Circuits\PySharpLib.Circuits.csproj" />
+    <EmbeddedResource Include="IPythonDisplay.py" LogicalName="IPythonDisplay.py" />
   </ItemGroup>
   <!-- Opt-in (the VS Code extension packaging sets PySharpExternalNatives=true): leave the big native libraries out of the output.
        libtorch (torch_cpu) is found by TorchSharp in the NuGet cache; OpenCV by NativeSupport. ScienceSharp\Install-Natives.ps1 restores both.

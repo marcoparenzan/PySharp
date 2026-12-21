@@ -29,9 +29,20 @@ public sealed class PySharpKernel : IKernel
         PySharpLib.Pywt.PywtRegistration.Register(_engine.Importer);
         PySharpLib.Pandas.PandasRegistration.Register(_engine.Importer);
         PySharpLib.Matplotlib.MatplotlibRegistration.Register(_engine.Importer);
+        PySharpLib.Scipy.ScipyRegistration.Register(_engine.Importer);
+        PySharpLib.Circuits.CircuitsRegistration.Register(_engine.Importer);
+        RegisterIPython(_engine.Importer);
         PySharpLib.Torch.TorchRegistration.Register(_engine.Importer);
         // pandas shows at most 20 columns in a notebook (Jupyter's default), unlike a terminal
         _engine.Run("import pandas as pd\npd.set_option('display.max_columns', 20)\n", "<kernel-init>");
+    }
+
+    private static void RegisterIPython(PySharpLib.Importing.Importer importer)
+    {
+        using var stream = typeof(PySharpKernel).Assembly.GetManifestResourceStream("IPythonDisplay.py")!;
+        using var reader = new StreamReader(stream);
+        importer.RegisterSourceModule("IPython", "", isPackage: true);
+        importer.RegisterSourceModule("IPython.display", reader.ReadToEnd());
     }
 
     /// <summary>Splits a cell into everything before its last statement and that statement, when the last statement is a bare expression
@@ -89,8 +100,10 @@ public sealed class PySharpKernel : IKernel
         }));
         // matplotlib: figures shown by plt.show() or still open when the cell ends go to this cell's output (inline backend)
         PySharpLib.Matplotlib.MatplotlibRegistration.SetShowSink(png => sink.WriteImage("image/png", png));
-        // display(obj, ...): explicit rich output
-        _engine.SetVariable("display", new PyBuiltinFunction("display", (_, a, _) => { foreach (var v in a) Show(sink, v); return PyNone.Instance; }));
+        // display(obj, ...): explicit rich output, a global of the cell and a builtin (IPython.display re-exports it)
+        var display = new PyBuiltinFunction("display", (_, a, _) => { foreach (var v in a) Show(sink, v); return PyNone.Instance; });
+        _engine.SetVariable("display", display);
+        _engine.Importer.BuiltinsModule.Dict["display"] = display;
         _stdout.GetStringBuilder().Clear();
 
         try
