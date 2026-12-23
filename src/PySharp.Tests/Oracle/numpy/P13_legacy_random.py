@@ -1,0 +1,11 @@
+import numpy as np
+np.random.seed(3)
+print(np.random.choice(5, 3).tolist(), np.random.choice(5, 3, replace=False).tolist(), np.random.choice([10, 20, 30], 4, p=[.2, .3, .5]).tolist(), np.random.choice(7))
+np.random.seed(3)
+a = np.arange(6); np.random.shuffle(a)
+print(a.tolist(), np.random.permutation(5).tolist(), np.random.rand(2, 2).tolist(), np.random.randn(3).tolist(), np.random.uniform(2, 3, 2).tolist(), np.random.normal(1, 2, 2).tolist())
+rs = np.random.RandomState(11)
+print(rs.randint(5, 50, 4).tolist(), rs.rand(2).tolist())
+np.random.seed(0)
+print(np.random.randint(0, 10), np.random.randint(0, 10, 3).tolist(), np.random.random(2).tolist(), np.random.standard_normal(3).tolist(), np.random.randint(0, 2**40, 2, dtype=np.int64).tolist())
+m = np.arange(12).reshape(4, 3); np.random.seed(1); np.random.shuffle(m); print(m.tolist())
