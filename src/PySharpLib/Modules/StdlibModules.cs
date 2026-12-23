@@ -36,6 +36,11 @@ public static class StdlibModules
         importer.RegisterBuiltin("glob", _ => GlobModule.Create());
         importer.RegisterBuiltin("fnmatch", _ => FnmatchModule.Create());
         importer.RegisterBuiltin("shutil", _ => ShutilModule.Create());
+        // xml.etree.ElementTree: .NET XmlReader tokenizer + Python Element/ElementTree (XmlEtreeModule).
+        importer.RegisterBuiltin("_pysharp_xmlparse", _ => XmlEtreeModule.CreateParser());
+        importer.RegisterSourceModule("xml", "", isPackage: true);
+        importer.RegisterSourceModule("xml.etree", "", isPackage: true);
+        importer.RegisterSourceModule("xml.etree.ElementTree", XmlEtreeModule.Source);
         // Real CPython: `os.path` is importable both as `os.path` (an attribute reached only after
         // `import os`) and as its own dotted module name (`import os.path` directly) — found via
         // real requests' own `certs.py`, reachable from `import requests`.
@@ -73,7 +78,8 @@ public static class StdlibModules
         importer.RegisterBuiltin("yaml", _ => YamlModule.Create());
         importer.RegisterBuiltin("itertools", _ => ItertoolsModule.Create());
         importer.RegisterBuiltin("weakref", _ => WeakrefModule.Create());
-        importer.RegisterBuiltin("collections", _ => CollectionsModule.Create());
+        importer.RegisterSourceModule("_pysharp_counter", CollectionsModule.CounterSource);
+        importer.RegisterBuiltin("collections", interp => CollectionsModule.Create(interp));
         importer.RegisterBuiltin("collections.abc", _ => CollectionsModule.CreateAbc());
         importer.RegisterBuiltin("threading", _ => ThreadingModule.Create());
         importer.RegisterBuiltin("socket", interp => SocketModule.Create(interp));

@@ -1070,9 +1070,9 @@ public static class ListMethods
         var keyed = items
             .Select(x => (Key: key is null ? x : interp.Call(key, new[] { x }), Value: x))
             .ToList();
-        var sorted = keyed.OrderBy(p => p.Key, new InterpComparer(interp)).Select(p => p.Value).ToList();
-        if (reverse)
-            sorted.Reverse();
+        // reverse=True keeps equal elements in their original order (as CPython does): sort descending, never reverse the result.
+        var comparer = new InterpComparer(interp);
+        var sorted = (reverse ? keyed.OrderByDescending(p => p.Key, comparer) : keyed.OrderBy(p => p.Key, comparer)).Select(p => p.Value).ToList();
         items.Clear();
         items.AddRange(sorted);
     }
@@ -1097,6 +1097,20 @@ public static class FloatMethods
         void Add(string name, BuiltinFn fn) => t[name] = new PyBuiltinFunction($"float.{name}", fn);
         Add("is_integer", (_, a, _) => (double)a[0] is var d && !double.IsNaN(d) && !double.IsInfinity(d) && d == Math.Floor(d));
         Add("item", (_, a, _) => a[0]);
+        // float.__round__(ndigits=None): without ndigits an int (banker's rounding), with ndigits a float
+        Add("__round__", (_, a, _) =>
+        {
+            double d = (double)a[0];
+            if (a.Length < 2 || a[1] is PyNone)
+            {
+                if (double.IsNaN(d)) throw PyErr.ValueError("cannot convert float NaN to integer");
+                if (double.IsInfinity(d)) throw PyErr.OverflowError("cannot convert float infinity to integer");
+                return new System.Numerics.BigInteger(Math.Round(d, MidpointRounding.ToEven));
+            }
+            int digits = (int)(System.Numerics.BigInteger)a[1];
+            if (double.IsNaN(d) || double.IsInfinity(d) || digits > 15) return d;
+            return digits >= 0 ? Math.Round(d, digits, MidpointRounding.ToEven) : Math.Round(d / Math.Pow(10, -digits), MidpointRounding.ToEven) * Math.Pow(10, -digits);
+        });
         Add("round", (_, a, _) =>
         {
             double d = (double)a[0];

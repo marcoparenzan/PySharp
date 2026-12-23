@@ -29,6 +29,27 @@ except TypeError:
         finally { Directory.Delete(dir, true); }
     }
     [Fact]
+    public void Class_source_is_read_from_its_module_file()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "pysharp-source-" + Guid.NewGuid());
+        Directory.CreateDirectory(dir);
+        try
+        {
+            File.WriteAllText(Path.Combine(dir, "class_probe.py"), "from dataclasses import dataclass\n\n@dataclass(frozen=True)\nclass Obs:\n    a: int\n    b: str = 'x'\n\nclass Later:\n    pass\n");
+            var output = new StringWriter();
+            var engine = new PyEngine(output);
+            engine.Importer.SearchPaths.Add(dir);
+            engine.Run("""
+import inspect
+import class_probe
+print(inspect.getsource(class_probe.Obs) == "@dataclass(frozen=True)\nclass Obs:\n    a: int\n    b: str = 'x'\n")
+print(inspect.getsource(class_probe.Later) == "class Later:\n    pass\n")
+""");
+            Assert.Equal("True\nTrue\n", output.ToString());
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+    [Fact]
     public void Unavailable_function_source_raises_oserror()
     {
         var output = new StringWriter();

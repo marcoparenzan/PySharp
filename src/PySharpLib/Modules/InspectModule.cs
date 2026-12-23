@@ -47,10 +47,10 @@ public static partial class InspectModule
                 ? CleanDoc(s)
                 : PyNone.Instance);
 
-        d["getsource"] = new PyBuiltinFunction("getsource", (_, a, kw) =>
+        d["getsource"] = new PyBuiltinFunction("getsource", (interp, a, kw) =>
         {
             if (a.Length != 1 || kw is { Count: > 0 }) throw PyErr.TypeError("getsource() requires one positional argument");
-            return ReadSource(a[0]);
+            return ReadSource(interp, a[0]);
         });
         d["Parameter"] = ParameterClass;
         d["Signature"] = SignatureClass;

@@ -16,6 +16,12 @@ namespace PySharpLib.Pandas;
 /// <summary>Missing data, selection helpers, sorting, uniqueness, shifting and reshaping methods shared by Series and DataFrame.</summary>
 internal static class PdWrangle
 {
+    private static readonly HashSet<string> PyKeywords = new()
+    {
+        "False", "None", "True", "and", "as", "assert", "async", "await", "break", "class", "continue", "def", "del", "elif", "else", "except",
+        "finally", "for", "from", "global", "if", "import", "in", "is", "lambda", "nonlocal", "not", "or", "pass", "raise", "return", "try", "while", "with", "yield",
+    };
+
     private static Series S(object o) => PdConv.S(o);
     private static DataFrame D(object o) => PdConv.D(o);
     private static Args A(string fn, Interp i, object[] a, Dictionary<string, object>? k, params string[] names) => new(fn, i, a.Skip(1).ToArray(), k, names);
@@ -630,6 +636,35 @@ internal static class PdWrangle
             var d = D(a[0]);
             return new PyIterator(Enumerable.Range(0, d.NRows).Select(r =>
                 (object)new PyTuple(new object[] { PdConv.FromLabel(d.Index.Labels[r]), PdConv.Wrap(new Series(Column.Infer(d.Data.Select(c => c[r]).ToList()), d.Columns, d.Index.Labels[r])) })).GetEnumerator());
+        });
+        // itertuples(index=True, name="Pandas"): one namedtuple per row (Index first), plain tuples for name=None. Column names that
+        // are not valid identifiers (or start with an underscore, or repeat) become _<position>, as namedtuple(rename=True) does.
+        Def("itertuples", (i, a, k) =>
+        {
+            var d = D(a[0]);
+            var p = A("itertuples", i, a, k, "index", "name");
+            bool withIndex = p.Bool(0, true);
+            string? name = p[1] is null ? "Pandas" : p[1] is PyNone ? null : (string)p[1]!;
+            var fields = new List<string>();
+            if (withIndex) fields.Add("Index");
+            foreach (var label in d.Columns.Items()) fields.Add(Convert.ToString(label, System.Globalization.CultureInfo.InvariantCulture) ?? "");
+            var seen = new HashSet<string>();
+            for (int f = 0; f < fields.Count; f++)
+            {
+                string n = fields[f];
+                bool valid = n.Length > 0 && (char.IsLetter(n[0]) || n[0] == '_') && n.All(c => char.IsLetterOrDigit(c) || c == '_')
+                    && !n.StartsWith('_') && !PyKeywords.Contains(n);
+                if (!valid || !seen.Add(n)) fields[f] = "_" + f;
+            }
+            object? cls = name is null ? null : PySharpLib.Modules.CollectionsModule.BuildNamedTuple(i, new object[] { name, new PyList(fields.Cast<object>().ToList()) });
+            var rows = Enumerable.Range(0, d.NRows).Select(r =>
+            {
+                var cells = new List<object>();
+                if (withIndex) cells.Add(PdConv.FromLabel(d.Index.Labels[r]));
+                for (int c = 0; c < d.NCols; c++) cells.Add(PdConv.FromCell(d.Data[c], r));
+                return cls is null ? (object)new PyTuple(cells.ToArray()) : i.Call(cls, cells.ToArray());
+            });
+            return new PyIterator(rows.GetEnumerator());
         });
         Def("keys", (_, a, _) => PdConv.Wrap(D(a[0]).Columns));
     }

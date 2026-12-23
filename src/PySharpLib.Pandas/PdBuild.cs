@@ -158,7 +158,8 @@ internal static class PdBuild
 
     private static DataFrame FromDict(PyDict d, FIndex? ix, FIndex? cols)
     {
-        var entries = d.Entries.Select(e => (Key: PdConv.ToCell(e.Key), Value: e.Value)).ToList();
+        // a dict value is a column indexed by its own keys (pandas turns it into a Series): {"a": {"x": 1, "y": 2}}
+        var entries = d.Entries.Select(e => (Key: PdConv.ToCell(e.Key), Value: e.Value is PyDict inner ? PdConv.Wrap(MakeSeries(inner, null, null, null)) : e.Value)).ToList();
         if (cols is not null)
         {
             // select / reorder; keys that are absent give an all-NaN column

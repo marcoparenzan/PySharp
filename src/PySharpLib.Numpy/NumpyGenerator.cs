@@ -106,6 +106,26 @@ internal static partial class NumpyRandom
             var size = SizeArg(p[1]);
             return Out(Gen(a[0]).Poisson(p.Double(0, 1.0), size), size is null);
         });
+        Def("weibull", (i, a, kw) =>
+        {
+            var p = new Args("weibull", i, a.Skip(1).ToArray(), kw, "a", "size");
+            var size = SizeArg(p[1]);
+            return Out(Gen(a[0]).Weibull(p.Double(0, 1.0), size), size is null);
+        });
+        Def("lognormal", (i, a, kw) =>
+        {
+            var p = new Args("lognormal", i, a.Skip(1).ToArray(), kw, "mean", "sigma", "size");
+            var size = SizeArg(p[2]);
+            return Out(Gen(a[0]).Lognormal(p.Double(0, 0.0), p.Double(1, 1.0), size), size is null);
+        });
+        Def("binomial", (i, a, kw) =>
+        {
+            var p = new Args("binomial", i, a.Skip(1).ToArray(), kw, "n", "p", "size");
+            var size = SizeArg(p[2]);
+            long n = (long)PyOps.AsBigInt(p.Required(0), "n");
+            try { return Out(Gen(a[0]).Binomial(n, p.Double(1, 0.5), size), size is null); }
+            catch (ArgumentOutOfRangeException e) { throw PyErr.ValueError(e.ParamName == "n" ? "n < 0" : "p < 0, p > 1 or p is NaN"); }
+        });
         Def("integers", (i, a, kw) =>
         {
             var p = new Args("integers", i, a.Skip(1).ToArray(), kw, "low", "high", "size", "dtype", "endpoint");
@@ -161,6 +181,15 @@ internal static partial class NumpyRandom
         Def("shuffle", (i, a, kw) =>
         {
             var p = new Args("shuffle", i, a.Skip(1).ToArray(), kw, "x", "axis");
+            // a Python list (of anything, e.g. dicts) is shuffled in place with the draws numpy makes: element i of the result
+            // is the element the permutation of arange puts at i (the swaps are by position, so they compose the same way).
+            if (p.Required(0) is PyList list)
+            {
+                var order = Gen(a[0]).Permutation(list.Items.Count).ToArray<long>();
+                var before = list.Items.ToArray();
+                for (int k = 0; k < order.Length; k++) list.Items[k] = before[order[k]];
+                return PyNone.Instance;
+            }
             Gen(a[0]).Shuffle(p.ND(0));
             return PyNone.Instance;
         });

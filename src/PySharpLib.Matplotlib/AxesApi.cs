@@ -275,7 +275,7 @@ internal static class AxesApi
 
         t["axhline"] = (ax, i, a, kw) =>
         {
-            double y = Opt(a, 0) is { } v ? PyOps.AsDouble(v) : kw.Dbl(0, "y");
+            double y = Opt(a, 0) is { } v ? M.Scalar(v) : kw.Get("y") is { } yv ? M.Scalar(yv) : kw.Dbl(0, "y");
             double xmin = Opt(a, 1) is { } v1 ? PyOps.AsDouble(v1) : kw.Dbl(0, "xmin"), xmax = Opt(a, 2) is { } v2 ? PyOps.AsDouble(v2) : kw.Dbl(1, "xmax");
             var l = new Line2D(new[] { xmin, xmax }, new[] { y, y }, kw.Get("color", "c") is { } co ? M.Color(co) : SKColor.Parse("#1f77b4")) { XAxesCoords = true, LineWidth = kw.Dbl(1.5, "linewidth", "lw"), Alpha = kw.Dbl(1, "alpha") };
             if (kw.Str("linestyle", "ls") is { } ls) l.LineStyle = M.NormalizeLineStyle(ls);
@@ -285,7 +285,7 @@ internal static class AxesApi
         };
         t["axvline"] = (ax, i, a, kw) =>
         {
-            double x = Opt(a, 0) is { } v ? PyOps.AsDouble(v) : kw.Dbl(0, "x");
+            double x = Opt(a, 0) is { } v ? M.Scalar(v) : kw.Get("x") is { } xv ? M.Scalar(xv) : kw.Dbl(0, "x");
             double ymin = Opt(a, 1) is { } v1 ? PyOps.AsDouble(v1) : kw.Dbl(0, "ymin"), ymax = Opt(a, 2) is { } v2 ? PyOps.AsDouble(v2) : kw.Dbl(1, "ymax");
             var l = new Line2D(new[] { x, x }, new[] { ymin, ymax }, kw.Get("color", "c") is { } co ? M.Color(co) : SKColor.Parse("#1f77b4")) { YAxesCoords = true, LineWidth = kw.Dbl(1.5, "linewidth", "lw"), Alpha = kw.Dbl(1, "alpha") };
             if (kw.Str("linestyle", "ls") is { } ls) l.LineStyle = M.NormalizeLineStyle(ls);
@@ -524,6 +524,7 @@ internal static class AxesApi
             lg.Title = kw.Str("title");
             lg.Frame = kw.Bool(true, "frameon");
             ax.Legend = lg;
+            Classes.LegendOwner.AddOrUpdate(lg, ax);
             return W(lg);
         };
         t["get_legend_handles_labels"] = (ax, i, a, kw) =>

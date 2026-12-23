@@ -47,3 +47,8 @@ overflow appeared only there.
 - Second pass (2026-12-17), by the same author, with hostile scripts: deep nesting ended the host process, native loops,
   regular expressions and huge integers ignored the time limit, and internal .NET errors reached the host. Fixed, with
   tests. Still open: single operations on large data, memory, and a review by someone else.
+
+## Course notebooks (2026-12-23, branch `agent/course-notebooks-20261223`, uncommitted)
+
+- Added for the Utopia Forge course notebooks (10/10 run on the `pysharp` kernel): `sqlite3` in the kernel, `xml.etree.ElementTree`, `dataclasses` (`replace`, `field`, `asdict`, `astuple`, frozen hash), `set`/`dict.keys` ordering, `inspect.getsource` on classes, `Counter` as a dict subclass, user `__eq__`/`__hash__` as keys, stable `sorted(reverse=True)`, `float.__round__`, pandas `sample`/`explode`/`itertuples`/`agg(axis=1)`/dict-of-dicts, numpy `Generator.weibull/lognormal/binomial` and in-place `shuffle(list)`, matplotlib `Legend.remove` and `axvline(Timestamp)`.
+- Still open: legacy `np.random.*` is not bit-compatible with numpy; `DataFrame.sample(weights=)` and `axis=1` raise `NotImplementedError`; no object/string ndarrays; pandas HTML does not truncate with `max_colwidth` and pivots lose `columns.name`; the packages still need a new `-net11-preview.n` version before packing (NDSharp also changed).

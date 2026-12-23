@@ -138,6 +138,11 @@ internal static class PdApply
                     var cols = Enumerable.Range(0, d.NCols).Select(j => Column.Infer(names.Select(n => PdConv.ToCell(RunAgg(i, PdConv.Wrap(d.GetColumn(j)), n))).ToList())).ToList();
                     return PdConv.Wrap(new DataFrame(cols, d.Columns, new FIndex(Column.Infer(names.Select(AggName).Cast<object?>().ToList()))));
                 }
+                if (p.Has(1) && PdOps.AxisOf(p[1]!) == 1 && fn is not string)
+                {
+                    var rowRes = Enumerable.Range(0, d.NRows).Select(x => PdConv.ToCell(Call(i, fn, PdConv.Wrap(new Series(Column.Infer(d.Data.Select(c => c[x]).ToList()), d.Columns, d.Index.Labels[x]))))).ToList();
+                    return PdConv.Wrap(new Series(Column.Infer(rowRes), d.Index));
+                }
                 return PdConv.Wrap(new Series(Column.Infer(Enumerable.Range(0, d.NCols).Select(j => PdConv.ToCell(RunAgg(i, PdConv.Wrap(d.GetColumn(j)), fn))).ToList()), d.Columns));
             };
             c2.Dict["agg"] = PdClasses.Fn("agg", agg);

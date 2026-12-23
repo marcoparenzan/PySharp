@@ -1,0 +1,56 @@
+   a  b
+5  5  f
+4  4  e
+1  1  b
+2  2  c
+   a  b
+2  2  c
+8  8  i
+4  4  e
+   a  b
+9  9  j
+0  0  a
+1  1  b
+7  7  h
+1  1  b
+7  7  h
+   a  b
+9  9  j
+8    i
+5    f
+0    a
+Name: b, dtype: str
+   a  b
+7  7  h
+9  9  j
+3  3  d
+15
+ValueError: Cannot take a larger sample than population when 'replace=False'
+ValueError: Please enter a value for `frac` OR `n`, not both
+w      a
+w      b
+x      c
+y    NaN
+z      d
+z      e
+z      f
+dtype: str
+['w', 'w', 'x', 'y', 'z', 'z', 'z'] ['a', 'b', 'c', nan, 'd', 'e', 'f']
+10      1
+10      2
+20    NaN
+30      3
+dtype: object
+0      1
+1      2
+2    NaN
+3      3
+dtype: object
+0    1
+1    2
+Name: q, dtype: int64
+a    1
+b    1
+c    1
+Name: count, dtype: int64
+[0, 2, 4, 6, 8, 10, 12, 14, 16, 18] f (10, 4)

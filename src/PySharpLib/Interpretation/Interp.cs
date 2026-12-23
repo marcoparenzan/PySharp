@@ -88,8 +88,15 @@ public sealed partial class Interp
 
     // ================================================================ esecuzione
 
+    /// <summary>The interpreter running on this thread (set on entry to <see cref="RunModule"/> and <see cref="Call"/>): lets the
+    /// static dict/set machinery (<see cref="PyOps.PyEquals"/>, <see cref="PyOps.PyHash"/>) call a class's own
+    /// <c>__eq__</c>/<c>__hash__</c>, which needs an interpreter to run.</summary>
+    [ThreadStatic]
+    internal static Interp? Active;
+
     public void RunModule(Module ast, PyModule module)
     {
+        Active = this;
         var env = new Env(module) { IsGlobalScope = true };
         var frame = new Frame(null, env, "<module>", module.FileName, 1);
         (_frames ??= new Stack<Frame>()).Push(frame);
@@ -633,6 +640,7 @@ public sealed partial class Interp
                 foreach (var fn in classEnv.DefinedFunctions)
                     fn.DefiningClass = cls;
             cls.Dict["__qualname__"] = c.Name;
+            if (!cls.Dict.TryGet("__module__", out _)) cls.Dict["__module__"] = env.Module.Name;
         }
 
         // Real CPython: a bare string-literal expression as the very first statement in a class body
@@ -1929,6 +1937,7 @@ public sealed partial class Interp
 
     public object Call(object callee, object[] args, Dictionary<string, object>? kwargs = null)
     {
+        Active = this;
         if (++_callDepth > MaxCallDepth)
         {
             _callDepth--;
@@ -2414,6 +2423,17 @@ public sealed partial class Interp
             if (op == "!=") return !RichEquals(left, right);
             return PyOps.PyEquals(left, right);
         }
+
+        // set/frozenset/dict-keys: the ordering operators are subset/superset tests (as in OrderCompare).
+        if (SetItems(left) is { } sl && SetItems(right) is { } sr)
+            return op switch
+            {
+                "<=" => sl.IsSubsetOf(sr),
+                "<" => sl.IsProperSubsetOf(sr),
+                ">=" => sl.IsSupersetOf(sr),
+                ">" => sl.IsProperSupersetOf(sr),
+                _ => throw PyErr.RuntimeError($"unknown comparison {op}"),
+            };
 
         int? cmp = TryOrder(left, right);
         if (cmp is int c)
@@ -3104,7 +3124,7 @@ public sealed partial class Interp
                         return true;
                     case "__hash__":
                         value = new PyBuiltinFunction("object.__hash__", (_, _, _) =>
-                            new System.Numerics.BigInteger(PyOps.PyHash(inst)));
+                            new System.Numerics.BigInteger(PyOps.DefaultHash(inst)));
                         return true;
                 }
                 if (inst.Class.TryLookup("__getattr__", out var getattr))
@@ -3251,7 +3271,7 @@ public sealed partial class Interp
                     // `insertmanyvalues` sentinel-column filtering deep in `sql/compiler.py`.
                     case "__hash__":
                         value = new PyBuiltinFunction("type.__hash__", (_, a, _) =>
-                            new System.Numerics.BigInteger(PyOps.PyHash(a.Length > 0 ? a[0] : cls)));
+                            new System.Numerics.BigInteger(PyOps.DefaultHash(a.Length > 0 ? a[0] : cls)));
                         return true;
                     // Real CPython: `cls.__subclasses__()` — the direct (non-transitive) subclasses
                     // still alive. Found via real sqlalchemy's own `util/langhelpers.py`

@@ -49,6 +49,19 @@ internal static class M
         throw PyErr.TypeError($"cannot convert {PyOps.TypeName(o)} to a numeric array");
     }
 
+    /// <summary>One coordinate: a number, or a pandas <c>Timestamp</c> expressed in the units a datetime64 array of the same
+    /// resolution has (what <c>plot</c> draws for a datetime Series), so <c>axvline(ts)</c> lands on the same axis.</summary>
+    public static double Scalar(object o)
+    {
+        if (o is PyInstance inst && Native.Current is { } ip
+            && ip.TryGetAttr(inst, "value", out var ns) && ip.TryGetAttr(inst, "unit", out var unit) && unit is string u)
+        {
+            double perUnit = u switch { "s" => 1e9, "ms" => 1e6, "us" => 1e3, "ns" => 1.0, _ => throw PyErr.ValueError($"unsupported Timestamp unit '{u}'") };
+            return PyOps.AsDouble(ns) / perUnit;
+        }
+        return PyOps.AsDouble(o);
+    }
+
     public static NDArray Nd(object o) => Conv.TryND(o, out var nd) ? nd : throw PyErr.TypeError($"cannot convert {PyOps.TypeName(o)} to an array");
 
     public static bool IsStringSeq(object o) => o is PyList { Items.Count: > 0 } l && l.Items[0] is string || o is PyTuple { Items.Length: > 0 } t && t.Items[0] is string;

@@ -520,11 +520,22 @@ public static class MiscModules
         var m = new PyModule("dataclasses");
         var d = m.Dict;
 
-        d["field"] = new PyBuiltinFunction("field", (_, _, kwargs) =>
+        // field(default=..., default_factory=..., init=..., repr=..., compare=...) returns a marker that
+        // ApplyDataclass consumes (a bare field() with no default means "no default", as in CPython).
+        d["field"] = new PyBuiltinFunction("field", (interp, _, kwargs) =>
         {
-            if (kwargs is not null && kwargs.TryGetValue("default", out var def))
-                return def;
-            return PyNone.Instance;
+            var f = new DataclassField();
+            if (kwargs is not null)
+            {
+                if (kwargs.TryGetValue("default", out var def)) { f.HasDefault = true; f.Default = def; }
+                if (kwargs.TryGetValue("default_factory", out var fac)) f.Factory = fac;
+                if (f.HasDefault && f.Factory is not null)
+                    throw PyErr.ValueError("cannot specify both default and default_factory");
+                if (kwargs.TryGetValue("init", out var init)) f.Init = PyOps.Truthy(interp, init);
+                if (kwargs.TryGetValue("repr", out var rep)) f.Repr = PyOps.Truthy(interp, rep);
+                if (kwargs.TryGetValue("compare", out var cmp)) f.Compare = PyOps.Truthy(interp, cmp);
+            }
+            return f;
         });
 
         d["dataclass"] = new PyBuiltinFunction("dataclass", (interp, a, kwargs) =>
@@ -537,8 +548,100 @@ public static class MiscModules
                 (interp2, b, _) => ApplyDataclass(interp2, (PyClass)b[0], deferredKwargs));
         });
 
-        d["asdict"] = new PyBuiltinFunction("asdict", (_, a, _) =>
-            a[0] is PyInstance inst ? inst.Dict.Copy() : throw PyErr.TypeError("asdict() should be called on dataclass instances"));
+        // asdict/astuple recurse into nested dataclasses, lists, tuples and dicts, as CPython does.
+        d["asdict"] = new PyBuiltinFunction("asdict", (interp, a, _) =>
+            DataclassFieldNames(a[0]) is not null
+                ? DataclassToPlain(interp, a[0], asDict: true)
+                : throw PyErr.TypeError("asdict() should be called on dataclass instances"));
+        d["astuple"] = new PyBuiltinFunction("astuple", (interp, a, _) =>
+            DataclassFieldNames(a[0]) is not null
+                ? DataclassToPlain(interp, a[0], asDict: false)
+                : throw PyErr.TypeError("astuple() should be called on dataclass instances"));
+
+        // replace(obj, **changes): a new instance built through the class's own __init__, so frozen
+        // dataclasses work and __post_init__ runs again. init=False fields cannot be changed.
+        d["replace"] = new PyBuiltinFunction("replace", (interp, a, kwargs) =>
+        {
+            if (a.Length != 1 || a[0] is not PyInstance inst || DataclassFieldNames(inst) is not { } names)
+                throw PyErr.TypeError("replace() should be called on dataclass instances");
+            var initOnly = DataclassInitFields(inst.Class);
+            var args = new Dictionary<string, object>();
+            foreach (var name in names)
+            {
+                bool takesInit = initOnly.Contains(name);
+                if (kwargs is not null && kwargs.TryGetValue(name, out var nv))
+                {
+                    if (!takesInit)
+                        throw PyErr.ValueError($"field {name} is declared with init=False, it cannot be specified with replace()");
+                    args[name] = nv;
+                }
+                else if (takesInit)
+                    args[name] = inst.Dict.TryGet(name, out var cur) ? cur : PyNone.Instance;
+            }
+            if (kwargs is not null)
+                foreach (var k in kwargs.Keys)
+                    if (!names.Contains(k))
+                        throw PyErr.TypeError($"__init__() got an unexpected keyword argument '{k}'");
+            return interp.Call(inst.Class, Array.Empty<object>(), args);
+        });
+
+        d["dataclass"] = new PyBuiltinFunction("dataclass", (interp, a, kwargs) =>
+        {
+            // usable both as @dataclass and @dataclass(...)
+            if (a.Length == 1 && a[0] is PyClass cls)
+                return ApplyDataclass(interp, cls, null);
+            var deferredKwargs = kwargs;
+            return new PyBuiltinFunction("dataclass_deco",
+                (interp2, b, _) => ApplyDataclass(interp2, (PyClass)b[0], deferredKwargs));
+        });
+
+        // asdict/astuple recurse into nested dataclasses, lists, tuples and dicts, as CPython does.
+        d["asdict"] = new PyBuiltinFunction("asdict", (interp, a, _) =>
+            DataclassFieldNames(a[0]) is not null
+                ? DataclassToPlain(interp, a[0], asDict: true)
+                : throw PyErr.TypeError("asdict() should be called on dataclass instances"));
+        d["astuple"] = new PyBuiltinFunction("astuple", (interp, a, _) =>
+            DataclassFieldNames(a[0]) is not null
+                ? DataclassToPlain(interp, a[0], asDict: false)
+                : throw PyErr.TypeError("astuple() should be called on dataclass instances"));
+
+        // replace(obj, **changes): a new instance built through the class's own __init__, so frozen
+        // dataclasses work and __post_init__ runs again. init=False fields cannot be changed.
+        d["replace"] = new PyBuiltinFunction("replace", (interp, a, kwargs) =>
+        {
+            if (a.Length != 1 || a[0] is not PyInstance inst || DataclassFieldNames(inst) is not { } names)
+                throw PyErr.TypeError("replace() should be called on dataclass instances");
+            var initOnly = DataclassInitFields(inst.Class);
+            var args = new Dictionary<string, object>();
+            foreach (var name in names)
+            {
+                bool takesInit = initOnly.Contains(name);
+                if (kwargs is not null && kwargs.TryGetValue(name, out var nv))
+                {
+                    if (!takesInit)
+                        throw PyErr.ValueError($"field {name} is declared with init=False, it cannot be specified with replace()");
+                    args[name] = nv;
+                }
+                else if (takesInit)
+                    args[name] = inst.Dict.TryGet(name, out var cur) ? cur : PyNone.Instance;
+            }
+            if (kwargs is not null)
+                foreach (var k in kwargs.Keys)
+                    if (!names.Contains(k))
+                        throw PyErr.TypeError($"__init__() got an unexpected keyword argument '{k}'");
+            return interp.Call(inst.Class, Array.Empty<object>(), args);
+        });
+
+        // fields(obj_or_class): objects with .name, .default, .init, .repr, .compare, in declaration order.
+        d["fields"] = new PyBuiltinFunction("fields", (interp, a, _) =>
+        {
+            var cls = a[0] as PyClass ?? (a[0] as PyInstance)?.Class;
+            if (cls is null || !cls.TryLookup("__dataclass_fields__", out var fo) || fo is not PyDict fd)
+                throw PyErr.TypeError("must be called with a dataclass type or instance");
+            var items = new List<object>();
+            foreach (var v in fd.Values) items.Add(v);
+            return new PyTuple(items.ToArray());
+        });
 
         // Real check (not a stub): mirrors CPython's own `hasattr(cls, '__dataclass_fields__')`
         // test — true for both a decorated class and an instance of one.
@@ -560,7 +663,7 @@ public static class MiscModules
     private static PyClass ApplyDataclass(Interp interp, PyClass cls, Dictionary<string, object>? kwargs)
     {
         var fields = new List<string>();
-        var defaults = new Dictionary<string, object>();
+        var specs = new Dictionary<string, DataclassField>();
         for (int i = cls.Mro.Count - 1; i >= 0; i--)
         {
             if (!cls.Mro[i].Dict.TryGet("__annotations__", out var lvlAnnObj) || lvlAnnObj is not PyDict lvlAnn)
@@ -570,15 +673,31 @@ public static class MiscModules
                 if (!fields.Contains(key))
                     fields.Add(key);
                 if (cls.Mro[i].Dict.TryGet(key, out var def))
-                    defaults[key] = def;
+                {
+                    // field(...) markers carry the default; a plain class attribute is a plain default.
+                    var spec = def as DataclassField ?? new DataclassField { HasDefault = true, Default = def };
+                    specs[key] = spec;
+                    if (def is DataclassField)
+                    {
+                        // CPython leaves the default (or nothing, for a factory) as the class attribute.
+                        if (spec.HasDefault) cls.Mro[i].Dict[key] = spec.Default!;
+                        else cls.Mro[i].Dict.Remove(key);
+                    }
+                }
+                else
+                    specs.Remove(key); // redeclared without a default in a subclass
             }
         }
         // Real dataclasses mark a decorated class with this (checked by dataclasses.is_dataclass);
-        // full Field objects aren't built here — only field presence has been needed so far.
+        // the values are the field names (full Field objects are not built).
         var dataclassFields = new PyDict();
         foreach (var f in fields)
             dataclassFields[f] = f;
         cls.Dict["__dataclass_fields__"] = dataclassFields;
+        var initFields = new PyList();
+        foreach (var f in fields)
+            if (!specs.TryGetValue(f, out var sp) || sp.Init) initFields.Items.Add(f);
+        cls.Dict["__dataclass_init_fields__"] = initFields;
 
         if (fields.Count == 0)
             return cls; // nothing to generate (e.g. a dataclass with only methods)
@@ -588,17 +707,23 @@ public static class MiscModules
             cls.Dict["__init__"] = new PyBuiltinFunction($"{cls.Name}.__init__", (interp2, a, callKwargs) =>
             {
                 var inst = (PyInstance)a[0];
-                for (int i = 0; i < fields.Count; i++)
+                int positional = 1;
+                foreach (var name in fields)
                 {
-                    if (i + 1 < a.Length)
-                        inst.Dict[fields[i]] = a[i + 1];
-                    else if (callKwargs is not null && callKwargs.TryGetValue(fields[i], out var kv))
-                        inst.Dict[fields[i]] = kv;
-                    else if (defaults.TryGetValue(fields[i], out var def))
-                        inst.Dict[fields[i]] = def;
-                    else
+                    specs.TryGetValue(name, out var spec);
+                    bool takesInit = spec is null || spec.Init;
+                    if (takesInit && positional < a.Length)
+                        inst.Dict[name] = a[positional++];
+                    else if (takesInit && callKwargs is not null && callKwargs.TryGetValue(name, out var kv))
+                        inst.Dict[name] = kv;
+                    else if (spec is not null && spec.HasDefault)
+                        inst.Dict[name] = spec.Default!;
+                    else if (spec is not null && spec.Factory is not null)
+                        inst.Dict[name] = interp2.Call(spec.Factory, Array.Empty<object>());
+                    else if (takesInit)
                         throw PyErr.TypeError(
-                            $"{cls.Name}.__init__() missing required positional argument: '{fields[i]}'");
+                            $"{cls.Name}.__init__() missing required positional argument: '{name}'");
+                    // init=False without a default: the attribute stays unset until __post_init__ or later code sets it.
                 }
                 if (cls.TryLookup("__post_init__", out var postInit))
                     interp2.Call(postInit, new object[] { inst });
@@ -631,6 +756,17 @@ public static class MiscModules
         }
 
         bool frozen = kwargs is not null && kwargs.TryGetValue("frozen", out var fz) && PyOps.Truthy(interp, fz);
+        bool unsafeHash = kwargs is not null && kwargs.TryGetValue("unsafe_hash", out var uh) && PyOps.Truthy(interp, uh);
+        // frozen=True (with eq, the default) or unsafe_hash=True: hash the tuple of the fields, so equal instances are the same dict key.
+        if ((frozen || unsafeHash) && !cls.Dict.TryGet("__hash__", out _))
+        {
+            cls.Dict["__hash__"] = new PyBuiltinFunction($"{cls.Name}.__hash__", (interp2, a, _) =>
+            {
+                var self = (PyInstance)a[0];
+                var vals = fields.Select(f => self.Dict.TryGet(f, out var v) ? v : PyNone.Instance).ToArray();
+                return new BigInteger(PyOps.PyHash(new PyTuple(vals)));
+            });
+        }
         if (frozen && !cls.Dict.TryGet("__setattr__", out _))
         {
             cls.Dict["__setattr__"] = new PyBuiltinFunction($"{cls.Name}.__setattr__", (_, a, _) =>
@@ -645,6 +781,56 @@ public static class MiscModules
         }
 
         return cls;
+    }
+
+    private sealed class DataclassField
+    {
+        public bool HasDefault;
+        public object? Default;
+        public object? Factory;
+        public bool Init = true, Repr = true, Compare = true;
+    }
+
+    private static List<string>? DataclassFieldNames(object o)
+    {
+        var cls = o as PyClass ?? (o as PyInstance)?.Class;
+        if (cls is null || !cls.TryLookup("__dataclass_fields__", out var fo) || fo is not PyDict fd) return null;
+        return fd.Keys.OfType<string>().ToList();
+    }
+
+    private static HashSet<string> DataclassInitFields(PyClass cls)
+        => cls.TryLookup("__dataclass_init_fields__", out var o) && o is PyList l
+            ? l.Items.OfType<string>().ToHashSet()
+            : new HashSet<string>();
+
+    private static object DataclassToPlain(Interp interp, object o, bool asDict)
+    {
+        StackGuard.Check();
+        if (o is PyInstance inst && DataclassFieldNames(inst) is { } names)
+        {
+            if (asDict)
+            {
+                var d = new PyDict();
+                foreach (var n in names)
+                    d[n] = DataclassToPlain(interp, inst.Dict.TryGet(n, out var v) ? v : PyNone.Instance, true);
+                return d;
+            }
+            return new PyTuple(names.Select(n => DataclassToPlain(interp, inst.Dict.TryGet(n, out var v) ? v : PyNone.Instance, false)).ToArray());
+        }
+        return o switch
+        {
+            PyList l => new PyList(l.Items.Select(x => DataclassToPlain(interp, x, asDict)).ToList()),
+            PyTuple t => new PyTuple(t.Items.Select(x => DataclassToPlain(interp, x, asDict)).ToArray()),
+            PyDict dd => CopyDictPlain(interp, dd, asDict),
+            _ => o,
+        };
+    }
+
+    private static PyDict CopyDictPlain(Interp interp, PyDict src, bool asDict)
+    {
+        var d = new PyDict();
+        foreach (var e in src.Entries) d[e.Key] = DataclassToPlain(interp, e.Value, asDict);
+        return d;
     }
 
     public static PyModule CreateCopy()

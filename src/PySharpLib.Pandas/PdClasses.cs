@@ -143,6 +143,39 @@ internal static class PdClasses
 
         Def("head", (i, a, k) => PdConv.Wrap(Me(a[0]).Head(A("head", i, a, k, "n").Int(0, 5))));
         Def("tail", (i, a, k) => PdConv.Wrap(Me(a[0]).Tail(A("tail", i, a, k, "n").Int(0, 5))));
+        // explode: list-likes (list, tuple, set) become one row per element with the index label repeated; an empty
+        // list-like and a missing value become NaN; a scalar stays as it is. The result is object/inferred, as in pandas.
+        Def("explode", (i, a, k) =>
+        {
+            var s = Me(a[0]);
+            bool ignoreIndex = A("explode", i, a, k, "ignore_index").Bool(0, false);
+            var cells = new List<object>();
+            var pos = new List<int>();
+            bool anyListLike = false;
+            for (int r = 0; r < s.Length; r++)
+            {
+                object v = PdConv.FromCell(s.Values, r);
+                IEnumerable<object>? items = v switch { PyList l => l.Items, PyTuple t => t.Items, PySet st => st.Items, _ => null };
+                if (items is null) { cells.Add(v); pos.Add(r); continue; }
+                anyListLike = true;
+                var any = false;
+                foreach (var item in items) { cells.Add(item); pos.Add(r); any = true; }
+                if (!any) { cells.Add(double.NaN); pos.Add(r); }
+            }
+            // no list-like at all: pandas returns a copy and keeps the dtype
+            if (!anyListLike) return PdConv.Wrap(new Series(s.Values, ignoreIndex ? FIndex.Range(s.Length) : s.Index, s.Name));
+            var ix = ignoreIndex ? FIndex.Range(cells.Count) : s.Index.Take(pos);
+            // pandas keeps the exploded values as object (numbers stay ints, a hole is NaN); only all-text results become str.
+            var raw = cells.Select(c => PdConv.ToCell(c)).ToArray();
+            bool allText = raw.All(c => c is string || c is null || (c is double dv && double.IsNaN(dv)));
+            var col = allText ? PdConv.ToColumn(new PyList(cells)) : Column.FromObjects(raw);
+            return PdConv.Wrap(new Series(col, ix, s.Name));
+        });
+        Def("sample", (i, a, k) =>
+        {
+            var s = Me(a[0]);
+            return PdConv.Wrap(s.Take(PdSample.Positions(A("sample", i, a, k, "n", "frac", "replace", "weights", "random_state", "axis", "ignore_index"), s.Length)));
+        });
         Def("copy", (_, a, _) => PdConv.Wrap(Me(a[0]).Copy()));
         Def("tolist", (_, a, _) => { var s = Me(a[0]); return new PyList(Enumerable.Range(0, s.Length).Select(x => PdConv.FromCell(s.Values, x))); });
         cls.Dict["to_list"] = cls.Dict["tolist"];
@@ -219,7 +252,7 @@ internal static class PdClasses
         {
             string name = (string)a[1];
             var d = Me(a[0]);
-            if (!name.StartsWith('_') && d.HasColumn(name)) return PdConv.Wrap(d.GetColumn((object?)name));
+            if (!name.StartsWith("__") && d.HasColumn(name)) return PdConv.Wrap(d.GetColumn((object?)name));
             throw PyErr.AttributeError($"'DataFrame' object has no attribute '{name}'");
         });
 
@@ -252,6 +285,11 @@ internal static class PdClasses
 
         Def("head", (i, a, k) => PdConv.Wrap(Me(a[0]).Head(A("head", i, a, k, "n").Int(0, 5))));
         Def("tail", (i, a, k) => PdConv.Wrap(Me(a[0]).Tail(A("tail", i, a, k, "n").Int(0, 5))));
+        Def("sample", (i, a, k) =>
+        {
+            var d = Me(a[0]);
+            return PdConv.Wrap(d.TakeRows(PdSample.Positions(A("sample", i, a, k, "n", "frac", "replace", "weights", "random_state", "axis", "ignore_index"), d.NRows)));
+        });
         Def("copy", (_, a, _) => PdConv.Wrap(Me(a[0]).Copy()));
         Def("to_numpy", (_, a, _) => PdArrays.Values(Me(a[0])));
         Def("astype", (i, a, k) =>

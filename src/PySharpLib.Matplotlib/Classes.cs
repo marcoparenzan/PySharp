@@ -46,7 +46,9 @@ internal static class Classes
     public static readonly PyClass PatchClass = BuildPatch("Patch");
     public static readonly PyClass ContourClass = BuildContour();
     public static readonly PyClass TextClass = BuildText();
-    public static readonly PyClass LegendClass = NewClass("Legend", "matplotlib.legend");
+    /// <summary>The axes a legend belongs to, so <c>legend.remove()</c> can detach it (the legend object itself holds no back reference).</summary>
+    internal static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Legend, PlotAxes> LegendOwner = new();
+    public static readonly PyClass LegendClass = BuildLegend();
     public static readonly PyClass ColorbarClass = BuildColorbar();
     public static readonly PyClass TransformClass = NewClass("Transform", "matplotlib.transforms");
     public static readonly PyClass BboxClass = BuildBbox();
@@ -104,6 +106,21 @@ internal static class Classes
 
     // ---------------------------------------------------------------------------------------------- Axes
 
+    private static PyClass BuildLegend()
+    {
+        var c = NewClass("Legend", "matplotlib.legend");
+        Def(c, "remove", (_, a, _) =>
+        {
+            var lg = Self<Legend>(a[0]);
+            // matplotlib 3.x: removing a legend that is already off its axes is silently a no-op
+            if (LegendOwner.TryGetValue(lg, out var owner) && ReferenceEquals(owner.Legend, lg))
+                owner.Legend = null;
+            LegendOwner.Remove(lg);
+            return PyNone.Instance;
+        });
+        return c;
+    }
+
     private static PyClass BuildAxes()
     {
         var c = NewClass("Axes", "matplotlib.axes");
@@ -134,7 +151,7 @@ internal static class Classes
         Def(c, "get_subplotspec", (_, a, _) => PyNone.Instance);
         Def(c, "set_xmargin", (_, a, _) => PyNone.Instance);
         Def(c, "set_ymargin", (_, a, _) => PyNone.Instance);
-        Def(c, "get_legend", (_, a, _) => Self<PlotAxes>(a[0]).Legend is { } lg ? W(lg) : PyNone.Instance);
+        Def(c, "get_legend", (_, a, _) => { var ax = Self<PlotAxes>(a[0]); if (ax.Legend is not { } lg) return PyNone.Instance; LegendOwner.AddOrUpdate(lg, ax); return W(lg); });
         Def(c, "get_aspect", (_, a, _) => { var ax = Self<PlotAxes>(a[0]); return ax.AspectIsAuto ? "auto" : ax.AspectMode is null ? (ax.Artists.OfType<ImageArtist>().Any() ? 1.0 : "auto") : ax.AspectMode == "equal" ? 1.0 : ax.AspectMode == "num" ? ax.AspectValue : "auto"; });
         Def(c, "__repr__", (_, a, _) => "<Axes>");
         return c;

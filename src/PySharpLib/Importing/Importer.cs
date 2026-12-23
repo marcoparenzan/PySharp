@@ -154,6 +154,8 @@ public sealed class Importer
         for (int i = 0; i < parts.Length; i++)
         {
             string prefix = string.Join(".", parts[..(i + 1)]);
+            // _pysharp_* are the engine's own helper modules (parsers, Counter): pure functions of their arguments, no host access
+            if (prefix.StartsWith("_pysharp_", StringComparison.Ordinal)) continue;
             bool registered = _builtinFactories.ContainsKey(prefix) || _sourceModules.ContainsKey(prefix);
             bool plain = parts[i].Length > 0 && parts[i].All(c => char.IsLetterOrDigit(c) || c == '_');
             if (!plain || (registered && !interp.IsModuleAllowed(prefix)))

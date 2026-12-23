@@ -1,0 +1,18 @@
+import numpy as np
+
+rng = np.random.default_rng(42)
+print(rng.weibull(1.7, 6))
+print(rng.weibull(2.0))
+print(rng.lognormal(1.5, 0.4, 6))
+print(rng.lognormal(np.log(25.0), 0.4))
+print(rng.lognormal())
+print(rng.binomial(50, 0.1, 8))
+print(rng.binomial(40, 0.9, 8))
+print(rng.binomial(1000, 0.3, 8))
+print(rng.binomial(2000, 0.8, 8))
+print(rng.binomial(100000, 0.45, 5))
+print(rng.binomial(0, 0.5))
+print(rng.binomial(10, 0.0, 3))
+print(rng.binomial(10, 1.0, 3))
+print(rng.binomial(480, 0.02))
+print(rng.binomial(n=300, p=0.5, size=(2, 3)))

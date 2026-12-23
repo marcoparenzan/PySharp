@@ -151,6 +151,10 @@ public static class PyOps
         // sides read the same already-boxed NaN).
         if (ReferenceEquals(a, b) && a is not double)
             return true;
+        // A class that defines __eq__ (a dataclass, a pandas Timestamp, a user class) decides equality of its own instances:
+        // dict keys, set members and tuple elements compare through it, as in CPython.
+        if ((a is PyInstance || b is PyInstance) && TryUserEquals(a, b, out var userEq))
+            return userEq;
         // Real CPython: a `str` subclass instance (e.g. real sqlalchemy's own `quoted_name(str)`)
         // hashes/compares by *value*, exactly like a plain str — `d[quoted_name("x")]` and `d["x"]`
         // are the same dict slot. Checked before the generic PyInstance dead-end below (which has no
@@ -264,6 +268,13 @@ public static class PyOps
         return PyHashCore(o);
     }
 
+    /// <summary><c>object.__hash__</c>: what the default hash is, without consulting a <c>__hash__</c> the instance's class defines
+    /// (a class that assigns <c>__hash__ = Base.__hash__</c> reaches this; going through <see cref="PyHash"/> would call itself).</summary>
+    public static int DefaultHash(object o)
+        => o is PyInstance i && i.StrValue is null && !IsIntSubclassInstance(i, out _)
+            ? System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(o)
+            : PyHash(o);
+
     private static int PyHashCore(object o) => o switch
     {
         PyNone => 0,
@@ -280,8 +291,39 @@ public static class PyOps
         PyFrozenSet f => f.Items.Aggregate(0, (acc, x) => acc ^ PyHash(x)),
         PyList or PyDict or PySet or PyByteArray
             => throw PyErr.TypeError($"unhashable type: '{TypeName(o)}'"),
+        PyInstance hi when TryUserHash(hi, out var userHash) => userHash,
         _ => System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(o),
     };
+
+    /// <summary><c>a == b</c> through a user-level <c>__eq__</c> (the left operand's, else the right operand's reflected one).
+    /// False when neither side defines one (the caller then falls back to the structural/identity rules).</summary>
+    private static bool TryUserEquals(object a, object b, out bool result)
+    {
+        result = false;
+        if (Interp.Active is not { } ip) return false;
+        if (a is PyInstance ia && ia.Class.TryLookup("__eq__", out var ma) && ma is not PyNone)
+        {
+            var r = ip.Call(new PyBoundMethod(ia, ma), new[] { b });
+            if (r is not PyNotImplemented) { result = Truthy(ip, r); return true; }
+        }
+        if (b is PyInstance ib && ib.Class.TryLookup("__eq__", out var mb) && mb is not PyNone)
+        {
+            var r = ip.Call(new PyBoundMethod(ib, mb), new[] { a });
+            if (r is not PyNotImplemented) { result = Truthy(ip, r); return true; }
+        }
+        return false;
+    }
+
+    /// <summary><c>hash(x)</c> through a user-level <c>__hash__</c>; an explicit <c>__hash__ = None</c> makes the instance unhashable.</summary>
+    private static bool TryUserHash(PyInstance inst, out int hash)
+    {
+        hash = 0;
+        if (Interp.Active is not { } ip || !inst.Class.TryLookup("__hash__", out var m)) return false;
+        if (m is PyNone) throw PyErr.TypeError($"unhashable type: '{TypeName(inst)}'");
+        var r = ip.Call(new PyBoundMethod(inst, m), Array.Empty<object>());
+        hash = r switch { BigInteger bi => HashBigInt(bi), bool bo => bo ? 1 : 0, _ => throw PyErr.TypeError("__hash__ method should return an integer") };
+        return true;
+    }
 
     private static int HashBigInt(BigInteger i) => i.GetHashCode();
 
@@ -291,12 +333,26 @@ public static class PyOps
             ? HashBigInt(new BigInteger(d))
             : d.GetHashCode();
 
+    [ThreadStatic]
+    private static int _hashDepth;
+
     private static int HashTuple(PyTuple t)
     {
-        var h = new HashCode();
-        foreach (var item in t.Items)
-            h.Add(PyHash(item));
-        return h.ToHashCode();
+        // CPython refuses to hash tuples nested more deeply than its recursion limit; counting here (not trusting the stack size)
+        // keeps that answer the same however much stack a frame happens to use.
+        if (++_hashDepth > 1000)
+        {
+            _hashDepth--;
+            throw PyErr.Raise(PyErr.RecursionErrorClass, "maximum recursion depth exceeded");
+        }
+        try
+        {
+            var h = new HashCode();
+            foreach (var item in t.Items)
+                h.Add(PyHash(item));
+            return h.ToHashCode();
+        }
+        finally { _hashDepth--; }
     }
 
     // ---------------------------------------------------------------- repr / str

@@ -11,7 +11,86 @@ namespace PySharpLib.Modules;
 /// <summary>collections: deque (used by paho for the packet queue), OrderedDict, defaultdict.</summary>
 public static class CollectionsModule
 {
-    public static PyModule Create()
+    /// <summary>collections.Counter, as CPython's: a dict subclass whose missing keys count 0.</summary>
+    public const string CounterSource = """
+class Counter(dict):
+    def __init__(self, iterable=None, **kwds):
+        dict.__init__(self)
+        self.update(iterable, **kwds)
+
+    def __missing__(self, key):
+        return 0
+
+    def total(self):
+        return sum(self.values())
+
+    def most_common(self, n=None):
+        items = sorted(self.items(), key=lambda kv: kv[1], reverse=True)
+        return items if n is None else items[:n]
+
+    def elements(self):
+        for k, v in self.items():
+            for _ in range(v):
+                yield k
+
+    def update(self, iterable=None, **kwds):
+        if iterable is not None:
+            if isinstance(iterable, dict):
+                for k, v in iterable.items():
+                    self[k] = self.get(k, 0) + v
+            else:
+                for k in iterable:
+                    self[k] = self.get(k, 0) + 1
+        for k, v in kwds.items():
+            self[k] = self.get(k, 0) + v
+
+    def subtract(self, iterable=None, **kwds):
+        if iterable is not None:
+            if isinstance(iterable, dict):
+                for k, v in iterable.items():
+                    self[k] = self.get(k, 0) - v
+            else:
+                for k in iterable:
+                    self[k] = self.get(k, 0) - 1
+        for k, v in kwds.items():
+            self[k] = self.get(k, 0) - v
+
+    def copy(self):
+        return Counter(self)
+
+    def __delitem__(self, key):
+        if key in self:
+            dict.__delitem__(self, key)
+
+    def __add__(self, other):
+        out = Counter()
+        for k, v in self.items():
+            n = v + other.get(k, 0)
+            if n > 0:
+                out[k] = n
+        for k, v in other.items():
+            if k not in self and v > 0:
+                out[k] = v
+        return out
+
+    def __sub__(self, other):
+        out = Counter()
+        for k, v in self.items():
+            n = v - other.get(k, 0)
+            if n > 0:
+                out[k] = n
+        for k, v in other.items():
+            if k not in self and v < 0:
+                out[k] = -v
+        return out
+
+    def __repr__(self):
+        if not self:
+            return "Counter()"
+        return "Counter({" + ", ".join("%r: %r" % kv for kv in self.most_common()) + "})"
+""";
+
+    public static PyModule Create(Interpretation.Interp interp)
     {
         var m = new PyModule("collections");
         var d = m.Dict;
@@ -36,31 +115,8 @@ public static class CollectionsModule
             return dict;
         });
         d["defaultdict"] = BuildDefaultDictClass();
-        // Counter(iterable_or_mapping): a real dict of counts. Simplification (probe-driven, see
-        // FASTAPI_PLAN.md): missing keys raise KeyError like a plain dict rather than returning 0,
-        // and there's no .most_common() yet — add both if/when a real run needs them.
-        d["Counter"] = new PyBuiltinFunction("Counter", (interp, a, kwargs) =>
-        {
-            var counts = new PyDict();
-            void Bump(object key)
-            {
-                var current = counts.TryGet(key, out var v) ? PyOps.AsBigInt(v, "count") : BigInteger.Zero;
-                counts[key] = current + 1;
-            }
-            if (a.Length > 0)
-            {
-                if (a[0] is PyDict src)
-                    foreach (var e in src.Entries)
-                        counts[e.Key] = e.Value;
-                else
-                    foreach (var item in PyOps.Iterate(interp, a[0]))
-                        Bump(item);
-            }
-            if (kwargs is not null)
-                foreach (var kv in kwargs)
-                    counts[kv.Key] = kv.Value;
-            return counts;
-        });
+        // Counter: a real dict subclass written in Python (CounterSource): missing keys count 0, most_common, update/subtract, arithmetic.
+        d["Counter"] = ((PyModule)interp.ImportHook!(interp, "_pysharp_counter", 0, interp.BuiltinsModule)).Dict["Counter"];
         // ChainMap(*maps): real multi-map lookup, first map wins on key collisions. Simplification:
         // returns a merged snapshot rather than a live view over independently-mutable maps.
         d["ChainMap"] = new PyBuiltinFunction("ChainMap", (_, a, _) =>
@@ -288,7 +344,7 @@ public static class CollectionsModule
     // ConvertToNamedTuple only ever reads `__annotations__`'s *keys* (field names), never the
     // annotation values, so a plain `namedtuple(name, fields)` call (no real type info) can just
     // fill them with a placeholder.
-    private static object BuildNamedTuple(Interpretation.Interp interp, object[] a)
+    public static object BuildNamedTuple(Interpretation.Interp interp, object[] a)
     {
         string typeName = (string)a[0];
         List<string> fields = a[1] switch
