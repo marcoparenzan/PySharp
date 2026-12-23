@@ -704,6 +704,32 @@ public static class ReModule
             var g = a.Length > 1 ? GroupOf(M(a[0]), a[1]) : M(a[0]);
             return new PyTuple(new object[] { new BigInteger(g.Index), new BigInteger(g.Index + g.Length) });
         });
+        // lastindex / lastgroup: the group that closed last (an outer group wins over an inner one that ends at the same place).
+        Group? LastGroup(object self)
+        {
+            var m = M(self);
+            Group? best = null;
+            for (int i = 1; i < m.Groups.Count; i++)
+            {
+                var g = m.Groups[i];
+                if (!g.Success) continue;
+                if (best is null || g.Index + g.Length > best.Index + best.Length) best = g;
+            }
+            return best;
+        }
+        cls.Dict["lastindex"] = new PyProperty { Getter = new PyBuiltinFunction("Match.lastindex", (_, a, _) =>
+        {
+            var g = LastGroup(a[0]);
+            if (g is null) return PyNone.Instance;
+            var m = M(a[0]);
+            for (int i = 1; i < m.Groups.Count; i++) if (ReferenceEquals(m.Groups[i], g)) return new BigInteger(i);
+            return PyNone.Instance;
+        }) };
+        cls.Dict["lastgroup"] = new PyProperty { Getter = new PyBuiltinFunction("Match.lastgroup", (_, a, _) =>
+        {
+            var g = LastGroup(a[0]);
+            return g is null || int.TryParse(g.Name, out _) ? PyNone.Instance : g.Name;
+        }) };
         cls.Dict["string"] = new PyProperty { Getter = new PyBuiltinFunction("Match.string", (_, a, _) => ((PyInstance)a[0]).Dict[StringKey]) };
         Add("__repr__", (interp, a, _) => $"<re.Match object; span={PyOps.Str(interp, interp.CallMethod(a[0], "span", Array.Empty<object>()))}, match='{M(a[0]).Value}'>");
 
