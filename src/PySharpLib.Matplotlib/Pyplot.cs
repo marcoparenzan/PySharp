@@ -129,7 +129,7 @@ internal static class Modules
         // everything on Axes that has the same name in pyplot targets the current axes
         foreach (var name in new[]
         {
-            "plot", "scatter", "bar", "barh", "hist", "imshow", "fill_between", "stem", "errorbar", "axhline", "axvline", "text",
+            "plot", "scatter", "bar", "barh", "hist", "imshow", "fill_between", "fill", "quiver", "stem", "errorbar", "axhline", "axvline", "text",
             "annotate", "arrow", "legend", "grid", "axis", "semilogy", "semilogx", "loglog", "tick_params", "margins", "cla", "contour", "contourf", "clabel",
         })
         {
@@ -440,7 +440,16 @@ internal static class Modules
                 var pts = M.Items(p).Select(v => M.Dbl(v)).ToArray();
                 poly.Polygons.Add(pts);
             }
-            if (kw.Get("facecolor", "facecolors", "fc") is { } fc) poly.FaceColor = M.Color(fc);
+            if (kw.Get("facecolor", "facecolors", "fc") is { } fc)
+            {
+                // one colour for all the polygons, or a list with one colour each
+                if (fc is not string && M.Items(fc).ToList() is { Count: > 0 } each && each[0] is not (double or long or int or System.Numerics.BigInteger))
+                {
+                    poly.FaceColors = each.Select(c => M.Color(c)).ToList();
+                    poly.FaceColor = poly.FaceColors[0];
+                }
+                else poly.FaceColor = M.Color(fc);
+            }
             if (kw.Get("edgecolor", "edgecolors", "ec") is { } ec) poly.EdgeColor = M.Color(ec);
             poly.LineWidth = kw.Dbl(1, "linewidth", "linewidths", "lw");
             return State.Wrap(poly, _ => cls);

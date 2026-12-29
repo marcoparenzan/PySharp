@@ -4,6 +4,15 @@ Versions follow the development milestones. Dates are completion dates.
 
 ---
 
+## Unreleased — gaps found by the linear algebra course
+
+Found while writing Python versions of its 247 lessons. Versions: `PySharp.Interpreter` 2.6.1-net11-preview.13, `PySharp.Numpy` 2.5.1-net11-preview.12, `PySharp.Matplotlib` 2.5.1-net11-preview.11, `PySharp.JupyterSharp.Kernel` 0.1.1-net11-preview.15, `pysharp` 2.5.1-net11-preview.19.
+
+- **matplotlib:** `quiver` (2D and 3D), `fill`, a list of face colours in `Poly3DCollection`.
+- **numpy:** `kron`, `vdot`, `tril`, `triu`, `vander`, `row_stack`; `linalg.matrix_power`, `qr`, `cholesky`, `cond`.
+- **Fixed:** `linalg.eigh`, `eigvalsh` and `svd` of complex matrices gave wrong results.
+- **Language:** float, int and bool have `.real` and `.imag`; float has `conjugate()`. Covered by `M14_Numpy/NumberPartsTests.cs`.
+
 ## Unreleased — modules for science notebooks
 
 Found while writing PySharp versions of the 149 lessons of the electronics course. Covered by `M24_Science/ScienceModulesTests.cs`.

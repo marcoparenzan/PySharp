@@ -64,6 +64,7 @@ internal static class Classes
         Line2D => Line2DClass,
         ImageArtist => ImageClass,
         Artist3D => Line2DClass,
+        NDSharp.Plot.Quiver => CollectionClass,
         Scatter => CollectionClass,
         ContourArtist => ContourClass,
         Patch => PatchClass,

@@ -81,6 +81,15 @@ public static class TypeMethods
             return true;
         }
         // data attributes (not methods)
+        // every number has a real and an imaginary part; numpy.vdot and friends hand back plain floats here
+        if (obj is double or System.Numerics.BigInteger or bool && name is "real" or "imag")
+        {
+            value = obj is double
+                ? (name == "real" ? obj : 0.0)
+                : name == "imag" ? System.Numerics.BigInteger.Zero
+                : obj is bool flag ? new System.Numerics.BigInteger(flag ? 1 : 0) : obj;
+            return true;
+        }
         if (obj is PySlice sl)
         {
             switch (name)
@@ -1097,6 +1106,7 @@ public static class FloatMethods
         void Add(string name, BuiltinFn fn) => t[name] = new PyBuiltinFunction($"float.{name}", fn);
         Add("is_integer", (_, a, _) => (double)a[0] is var d && !double.IsNaN(d) && !double.IsInfinity(d) && d == Math.Floor(d));
         Add("item", (_, a, _) => a[0]);
+        Add("conjugate", (_, a, _) => a[0]);
         // float.__round__(ndigits=None): without ndigits an int (banker's rounding), with ndigits a float
         Add("__round__", (_, a, _) =>
         {

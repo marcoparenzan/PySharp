@@ -199,6 +199,77 @@ internal static class AxesApi
         t["contourf"] = (ax, i, a, kw) => Contour(ax, a, kw, true);
         t["clabel"] = (ax, i, a, kw) => PyNone.Instance;
 
+        t["quiver"] = (ax, i, a, kw) =>
+        {
+            var color = kw.Get("color", "c", "facecolor") is { } co ? M.Color(co) : ax.NextColor();
+            if (ax.Is3D)
+            {
+                if (a.Length < 6) throw PyErr.TypeError("quiver on 3D axes needs x, y, z, u, v, w");
+                var v3 = Enumerable.Range(0, 6).Select(q => M.Dbl(a[q])).ToArray();
+                int n3 = v3.Max(v => v.Length);
+                for (int q = 0; q < 6; q++) v3[q] = Broadcast(v3[q], n3);
+                double length = kw.Dbl(1, "length");
+                bool normalize = kw.Get("normalize") is { } nz && PyOps.AsDouble(nz) != 0;
+                for (int k = 0; k < n3; k++)
+                {
+                    double norm = normalize ? Math.Sqrt(v3[3][k] * v3[3][k] + v3[4][k] * v3[4][k] + v3[5][k] * v3[5][k]) : 1;
+                    for (int q = 3; q < 6; q++) v3[q][k] *= norm == 0 ? 0 : length / norm;
+                }
+                var q3 = new Quiver3D(v3[0], v3[1], v3[2], v3[3], v3[4], v3[5])
+                    { Color = color, Alpha = kw.Dbl(1, "alpha"), LineWidth = kw.Dbl(1.5, "linewidth", "lw") };
+                if (kw.Str("label") is { } l3) q3.Label = l3;
+                ax.Add(q3);
+                return W(q3);
+            }
+
+            // quiver(u, v) or quiver(x, y, u, v)
+            double[] x, y, u, v;
+            if (a.Length >= 4) { x = M.Dbl(a[0]); y = M.Dbl(a[1]); u = M.Dbl(a[2]); v = M.Dbl(a[3]); }
+            else
+            {
+                u = M.Dbl(Arg(a, 0, "u")); v = M.Dbl(Arg(a, 1, "v"));
+                x = Enumerable.Range(0, u.Length).Select(q => (double)q).ToArray();
+                y = new double[u.Length];
+            }
+            int n = new[] { x.Length, y.Length, u.Length, v.Length }.Max();
+            x = Broadcast(x, n); y = Broadcast(y, n); u = Broadcast(u, n); v = Broadcast(v, n);
+            double scale;
+            if (kw.Get("scale") is { } s) scale = M.Scalar(s);
+            else
+            {
+                // Without a scale the longest arrow takes about a tenth of the spread of the field.
+                double longest = u.Zip(v, (p, q) => Math.Sqrt(p * p + q * q)).DefaultIfEmpty(0).Max();
+                double spread = Math.Max(x.Max() - x.Min(), y.Max() - y.Min());
+                scale = longest > 0 && spread > 0 ? longest / (spread / 10) : 1;
+            }
+            var field = new Quiver(x, y, u.Select(p => p / scale).ToArray(), v.Select(p => p / scale).ToArray())
+                { Color = color, Alpha = kw.Dbl(1, "alpha"), ZOrder = kw.Int(2, "zorder") };
+            if (kw.Get("width") is { } width) field.LineWidth = Math.Max(0.5, M.Scalar(width) * 400);
+            else field.LineWidth = kw.Dbl(1.5, "linewidth", "lw");
+            field.HeadLength = 4 + 3 * field.LineWidth;
+            if (kw.Str("label") is { } label) field.Label = label;
+            ax.Add(field);
+            return W(field);
+        };
+
+        t["fill"] = (ax, i, a, kw) =>
+        {
+            var x = M.Dbl(Arg(a, 0, "x"));
+            var y = M.Dbl(Arg(a, 1, "y"));
+            if (x.Length != y.Length) throw PyErr.ValueError("x and y must have the same size");
+            var color = a.Length > 2 && a[2] is string fmt ? M.ParseFmt(fmt).Item1 : null;
+            var poly = new PolygonPatch(x, y)
+            {
+                FaceColor = kw.Get("color", "facecolor", "fc") is { } co ? M.Color(co) : color ?? ax.NextColor(),
+                Alpha = kw.Dbl(1, "alpha"),
+                ZOrder = kw.Int(1, "zorder")
+            };
+            if (kw.Get("edgecolor", "ec") is { } ec) { poly.EdgeColor = M.Color(ec); poly.LineWidth = kw.Dbl(1, "linewidth", "lw"); }
+            if (kw.Str("label") is { } lab) poly.Label = lab;
+            ax.Add(poly);
+            return L(new[] { W(poly) });
+        };
+
         t["fill_between"] = (ax, i, a, kw) =>
         {
             var x = M.Dbl(Arg(a, 0, "x"));
@@ -541,6 +612,15 @@ internal static class AxesApi
         t["view_init"] = (ax, i, a, kw) => { ax.View = (Opt(a, 0) is { } e ? PyOps.AsDouble(e) : kw.Dbl(30, "elev"), Opt(a, 1) is { } z ? PyOps.AsDouble(z) : kw.Dbl(-60, "azim")); return PyNone.Instance; };
         t["add_collection3d"] = (ax, i, a, kw) =>
         {
+            // Collections of the same opacity are merged, so that surfaces that cross are sorted by depth together.
+            if (Arg(a, 0) is PyInstance { Native: Poly3D { Label: null, EdgeColor: null } added }
+                && ax.Artists.LastOrDefault() is Poly3D { Label: null, EdgeColor: null } last && last.Alpha == added.Alpha)
+            {
+                last.FaceColors ??= Enumerable.Repeat(last.FaceColor, last.Polygons.Count).ToList();
+                last.Polygons.AddRange(added.Polygons);
+                last.FaceColors.AddRange(added.FaceColors ?? Enumerable.Repeat(added.FaceColor, added.Polygons.Count).ToList());
+                return a[0];
+            }
             if (Arg(a, 0) is PyInstance { Native: Artist art }) { ax.Add(art); return a[0]; }
             throw PyErr.TypeError("add_collection3d expects a Poly3DCollection");
         };
