@@ -5,18 +5,18 @@
 
 using System.Numerics;
 using NDSharp;
-using NDSharp.Plot;
+using PlotSharp.Figures;
 using PySharpLib.Importing;
 using PySharpLib.Interpretation;
 using PySharpLib.Numpy;
 using PySharpLib.Runtime;
 using SkiaSharp;
-using PlotAxes = NDSharp.Plot.Axes;
-using PlotFigure = NDSharp.Plot.Figure;
+using PlotAxes = PlotSharp.Figures.Axes;
+using PlotFigure = PlotSharp.Figures.Figure;
 
 namespace PySharpLib.Matplotlib;
 
-/// <summary>Opt-in registration of <c>matplotlib</c> (pyplot, patches, cm, colors, gridspec) over NDSharp.Plot.</summary>
+/// <summary>Opt-in registration of <c>matplotlib</c> (pyplot, patches, cm, colors, gridspec) over PlotSharp.Figures.</summary>
 public static class MatplotlibRegistration
 {
     /// <summary>Registers the modules; <paramref name="showSink"/> receives a PNG for every figure shown (plt.show() / end of cell).</summary>
@@ -99,7 +99,7 @@ internal static class Modules
     private static PyModule BuildRoot()
     {
         var m = new PyModule("matplotlib");
-        m.Dict["__version__"] = "3.11.2-pysharp (NDSharp.Plot)";
+        m.Dict["__version__"] = "3.11.2-pysharp (PlotSharp.Figures)";
         m.Dict["rcParams"] = State.RcParams;
         Def(m, "use", (_, _, _) => PyNone.Instance);
         Def(m, "get_backend", (_, _, _) => "module://matplotlib_inline.backend_inline");

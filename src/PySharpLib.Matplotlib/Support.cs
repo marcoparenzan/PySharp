@@ -5,7 +5,7 @@
 
 using System.Numerics;
 using NDSharp;
-using NDSharp.Plot;
+using PlotSharp.Figures;
 using PySharpLib.Numpy;
 using PySharpLib.Runtime;
 using SkiaSharp;

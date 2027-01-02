@@ -132,6 +132,21 @@ public sealed class ExecutionLimitsTests
         Assert.Contains("not allowed by the host", error.Message);
     }
 
+    [Theory]
+    [InlineData("plt.plot([1, 2], marker='@@'); plt.savefig(io.BytesIO())", "marker style")]
+    [InlineData("plt.get_cmap('nope')", "cmap")]
+    public void PlottingErrorsReachPythonAsValueError(string statement, string message)
+    {
+        var output = new StringWriter();
+        var engine = Restricted(output);
+        PySharpLib.Numpy.NumpyRegistration.Register(engine.Importer);
+        PySharpLib.Matplotlib.MatplotlibRegistration.Register(engine.Importer);
+        engine.Interp.AllowedModules.Add("matplotlib");
+        engine.Interp.AllowedModules.Add("io");
+        engine.Run($"import io\nimport matplotlib.pyplot as plt\ntry:\n    {statement}\nexcept ValueError as e:\n    print(e)");
+        Assert.Contains(message, output.ToString());
+    }
+
     [Fact]
     public void RestrictedScriptCanUseNumpy()
     {

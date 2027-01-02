@@ -5,12 +5,12 @@
 
 using System.Numerics;
 using NDSharp;
-using NDSharp.Plot;
+using PlotSharp.Figures;
 using PySharpLib.Interpretation;
 using PySharpLib.Numpy;
 using PySharpLib.Runtime;
 using SkiaSharp;
-using PlotAxes = NDSharp.Plot.Axes;
+using PlotAxes = PlotSharp.Figures.Axes;
 
 namespace PySharpLib.Matplotlib;
 

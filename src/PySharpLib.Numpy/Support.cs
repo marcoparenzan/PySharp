@@ -22,6 +22,8 @@ internal static class Native
             Current = interp;
             try { return fn(interp, a, kw); }
             catch (NDException ex) { throw Translate(ex); }
+            // Libraries with no NDSharp dependency (PlotSharp.Figures) reject a bad value this way.
+            catch (ArgumentException ex) when (ex is not (ArgumentNullException or ArgumentOutOfRangeException)) { throw PyErr.ValueError(ex.Message); }
         });
 
     public static PyRaise Translate(NDException ex) => ex switch

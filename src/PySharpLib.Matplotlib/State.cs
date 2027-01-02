@@ -6,11 +6,11 @@
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using NDSharp;
-using NDSharp.Plot;
+using PlotSharp.Figures;
 using PySharpLib.Numpy;
 using PySharpLib.Runtime;
-using PlotAxes = NDSharp.Plot.Axes;
-using PlotFigure = NDSharp.Plot.Figure;
+using PlotAxes = PlotSharp.Figures.Axes;
+using PlotFigure = PlotSharp.Figures.Figure;
 
 namespace PySharpLib.Matplotlib;
 

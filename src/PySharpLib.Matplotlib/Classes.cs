@@ -5,13 +5,13 @@
 
 using System.Numerics;
 using NDSharp;
-using NDSharp.Plot;
+using PlotSharp.Figures;
 using PySharpLib.Interpretation;
 using PySharpLib.Numpy;
 using PySharpLib.Runtime;
 using SkiaSharp;
-using PlotAxes = NDSharp.Plot.Axes;
-using PlotFigure = NDSharp.Plot.Figure;
+using PlotAxes = PlotSharp.Figures.Axes;
+using PlotFigure = PlotSharp.Figures.Figure;
 
 namespace PySharpLib.Matplotlib;
 
@@ -64,7 +64,7 @@ internal static class Classes
         Line2D => Line2DClass,
         ImageArtist => ImageClass,
         Artist3D => Line2DClass,
-        NDSharp.Plot.Quiver => CollectionClass,
+        PlotSharp.Figures.Quiver => CollectionClass,
         Scatter => CollectionClass,
         ContourArtist => ContourClass,
         Patch => PatchClass,

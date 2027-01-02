@@ -3,18 +3,18 @@
   <ItemGroup>
     <ProjectReference Include="..\PySharpLib\PySharpLib.csproj" />
     <ProjectReference Include="..\PySharpLib.Numpy\PySharpLib.Numpy.csproj" />
-    <PackageReference Include="NDSharp.Plot" Version="2.6.3-net11-preview.10" Condition="'$(ScienceUseSourcePlots)' != 'true'" />
-    <ProjectReference Include="../../../NDSharp/src/NDSharp.Plot/NDSharp.Plot.csproj" Condition="'$(ScienceUseSourcePlots)' == 'true'" />
+    <PackageReference Include="PlotSharp.Figures" Version="0.1.0-net11-preview.1" Condition="'$(ScienceUseSourcePlots)' != 'true'" />
+    <ProjectReference Include="../../../PlotSharp/src/PlotSharp.Figures/PlotSharp.Figures/PlotSharp.Figures.csproj" Condition="'$(ScienceUseSourcePlots)' == 'true'" />
   </ItemGroup>
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <!-- NuGet package metadata: the matplotlib module, a Python binding over NDSharp.Plot. -->
+    <!-- NuGet package metadata: the matplotlib module, a Python binding over PlotSharp.Figures. -->
     <PackageId>PySharp.Matplotlib</PackageId>
-    <Version>2.5.1-net11-preview.12</Version>
+    <Version>2.5.1-net11-preview.13</Version>
     <Authors>Marco Parenzan</Authors>
-    <Description>PySharp's matplotlib.pyplot module — a Python binding over NDSharp.Plot (SkiaSharp renderer). Opt-in companion to PySharp.Interpreter and PySharp.Numpy.</Description>
+    <Description>PySharp's matplotlib.pyplot module — a Python binding over PlotSharp.Figures (SkiaSharp renderer). Opt-in companion to PySharp.Interpreter and PySharp.Numpy.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageTags>python;matplotlib;pyplot;pysharp;ndsharp</PackageTags>
     <PackageProjectUrl>https://github.com/marcoparenzan/PySharp</PackageProjectUrl>
