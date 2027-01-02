@@ -2,6 +2,7 @@
   <Project Path="PySharpLib/PySharpLib.csproj" />
   <Project Path="PySharpLib.Numpy/PySharpLib.Numpy.csproj" />
   <Project Path="PySharpLib.Circuits/PySharpLib.Circuits.csproj" />
+  <Project Path="PySharpLib.Electromagnetics/PySharpLib.Electromagnetics.csproj" />
   <Project Path="PySharpLib.Cv2/PySharpLib.Cv2.csproj" />
   <Project Path="PySharpLib.Pywt/PySharpLib.Pywt.csproj" />
   <Project Path="PySharpLib.Pandas/PySharpLib.Pandas.csproj" />

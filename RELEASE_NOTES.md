@@ -4,6 +4,11 @@ Versions follow the development milestones. Dates are completion dates.
 
 ---
 
+## Unreleased — electromagnetics module
+
+- New `PySharp.Electromagnetics` 0.1.0-net11-preview.2 (`electromagnetics`), registered in the notebook kernel 0.1.1-net11-preview.17.
+- Python functions can be passed as fields; `em.BoundaryValues.Relax` updates the grid in place.
+
 ## Unreleased — gaps found by the linear algebra course
 
 Found while writing Python versions of its 247 lessons. Versions: `PySharp.Interpreter` 2.6.1-net11-preview.13, `PySharp.Numpy` 2.5.1-net11-preview.12, `PySharp.Matplotlib` 2.5.1-net11-preview.11, `PySharp.JupyterSharp.Kernel` 0.1.1-net11-preview.15, `pysharp` 2.5.1-net11-preview.19.

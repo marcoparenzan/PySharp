@@ -13,6 +13,14 @@
 | [README](README.md) | [USAGE](USAGE.md) (install first) | [ARCHITECTURE](ARCHITECTURE.md) | [ROADMAP](ROADMAP.md) | [OPENPOINTS](OPENPOINTS.md) |
 | --- | --- | --- | --- | --- |
 
+## Electromagnetics module (2027-01-02, source)
+
+`import electromagnetics as em` gives `MathemaSharp.Electromagnetics` to Python scripts and notebooks
+(package `PySharp.Electromagnetics` 0.1.0-net11-preview.2, in `PySharp.JupyterSharp.Kernel` 0.1.1-net11-preview.17).
+Vectors are sequences of 3 numbers and come back as NumPy arrays; a point charge is `(q, x, y, z)`; fields can be called
+on one point or on an array of points. A Python function can be given where a field or another
+function is expected; it is evaluated at the points the computation asks for, so it must be pure.
+
 ## Task cancellation counters (source branch)
 
 Task.cancelling()/uncancel() now match the declared Python3.12 counter semantics;

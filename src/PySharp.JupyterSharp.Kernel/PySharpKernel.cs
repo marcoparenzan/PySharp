@@ -31,6 +31,7 @@ public sealed class PySharpKernel : IKernel
         PySharpLib.Matplotlib.MatplotlibRegistration.Register(_engine.Importer);
         PySharpLib.Scipy.ScipyRegistration.Register(_engine.Importer);
         PySharpLib.Circuits.CircuitsRegistration.Register(_engine.Importer);
+        PySharpLib.Electromagnetics.ElectromagneticsRegistration.Register(_engine.Importer);
         PySharpLib.Sqlite3.Sqlite3Registration.Register(_engine.Importer);
         RegisterIPython(_engine.Importer);
         PySharpLib.Torch.TorchRegistration.Register(_engine.Importer);

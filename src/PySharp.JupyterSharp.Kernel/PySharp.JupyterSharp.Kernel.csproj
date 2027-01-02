@@ -7,7 +7,7 @@
   </PropertyGroup>
   <PropertyGroup>
     <PackageId>PySharp.JupyterSharp.Kernel</PackageId>
-    <Version>0.1.1-net11-preview.15</Version>
+    <Version>0.1.1-net11-preview.17</Version>
     <Authors>Marco Parenzan</Authors>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <Description>A JupyterSharp kernel plugin that runs Python cells on this repo's own PyEngine, with session state shared across cells.</Description>
@@ -29,6 +29,7 @@
     <ProjectReference Include="..\PySharpLib.Torch\PySharpLib.Torch.csproj" />
     <ProjectReference Include="..\PySharpLib.Scipy\PySharpLib.Scipy.csproj" />
     <ProjectReference Include="..\PySharpLib.Circuits\PySharpLib.Circuits.csproj" />
+    <ProjectReference Include="..\PySharpLib.Electromagnetics\PySharpLib.Electromagnetics.csproj" />
     <ProjectReference Include="..\PySharpLib.Sqlite3\PySharpLib.Sqlite3.csproj" />
     <EmbeddedResource Include="IPythonDisplay.py" LogicalName="IPythonDisplay.py" />
   </ItemGroup>
