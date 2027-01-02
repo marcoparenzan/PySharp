@@ -203,7 +203,7 @@ public static class SocketModule
             return HandleRegistry.TryGetValue(handle, out sock);
     }
 
-    /// <summary>Converte SocketException in eccezione Python appropriata. Uses `PyErr.MakeOSError`
+    /// <summary>Converts a SocketException to the matching Python exception. Uses `PyErr.MakeOSError`
     /// (not the generic `MakeInstance`) so the resulting exception carries real `.errno`/
     /// `.strerror` attributes, not just `.args` — found via real pika's own
     /// `io_services_utils.py` reading `caught_exc.errno` off a real `BlockingIOError` from a

@@ -9,7 +9,7 @@ using PySharpLib.Runtime;
 
 namespace PySharpLib.Modules;
 
-/// <summary>io: StringIO e BytesIO in memoria (usate da print(file=...) e json).</summary>
+/// <summary>io: StringIO and BytesIO in memory (used by print(file=...) and json).</summary>
 public static class IoModule
 {
     /// <summary>Real (if bare) base class — real CPython's whole io hierarchy (RawIOBase,

@@ -5,7 +5,7 @@
 
 namespace PySharpLib.Lexing;
 
-/// <summary>Un token prodotto dal lexer. Posizione 1-based.</summary>
+/// <summary>A token produced by the lexer. Positions are 1-based.</summary>
 public sealed class Token
 {
     public TokenKind Kind { get; }

@@ -33,7 +33,7 @@ public static class MiscModules
         d["ETIMEDOUT"] = new BigInteger(110);
         d["EHOSTUNREACH"] = new BigInteger(113);
         d["ENETUNREACH"] = new BigInteger(101);
-        // codici Winsock (usati da paho su Windows)
+        // Winsock codes (used by paho on Windows)
         d["WSAEWOULDBLOCK"] = new BigInteger(10035);
         d["WSAEINPROGRESS"] = new BigInteger(10036);
         d["WSAECONNABORTED"] = new BigInteger(10053);
@@ -269,7 +269,7 @@ public static class MiscModules
         });
         // TYPE_CHECKING is False at runtime
         d["TYPE_CHECKING"] = false;
-        // cast(t, v) → v ; overload → decorator identità
+        // cast(t, v) → v ; overload → identity decorator
         d["cast"] = new PyBuiltinFunction("cast", (_, a, _) => a[1]);
         d["overload"] = new PyBuiltinFunction("overload", (_, a, _) => a[0]);
         d["final"] = new PyBuiltinFunction("final", (_, a, _) => a[0]);

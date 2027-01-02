@@ -8,7 +8,7 @@ using PySharpLib.Runtime;
 
 namespace PySharpLib.Modules;
 
-/// <summary>urllib + urllib.parse: quote/unquote/urlencode/urlparse (per SAS token e websocket).</summary>
+/// <summary>urllib + urllib.parse: quote/unquote/urlencode/urlparse (for SAS tokens and websockets).</summary>
 public static class UrllibModule
 {
     public static PyModule Create()

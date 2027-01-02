@@ -24,7 +24,7 @@ public sealed class ReturnSignal : Exception
     public ReturnSignal(object value) => Value = value;
 }
 
-/// <summary>Eccezione Python in volo: trasporta l'istanza dell'eccezione (PyInstance).</summary>
+/// <summary>A Python exception in flight: carries the exception instance (PyInstance).</summary>
 public sealed class PyRaise : Exception
 {
     public PyInstance Value { get; }

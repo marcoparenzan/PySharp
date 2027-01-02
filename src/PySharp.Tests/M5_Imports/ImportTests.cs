@@ -8,7 +8,7 @@ using PySharpLib.Runtime;
 
 namespace PySharp.Tests.M5_Imports;
 
-/// <summary>Test dell'import system: moduli .py e package su file system temporaneo.</summary>
+/// <summary>Tests of the import system: .py modules and packages on a temporary file system.</summary>
 public class ImportTests : IDisposable
 {
     private readonly string _root;

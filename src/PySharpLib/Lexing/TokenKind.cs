@@ -21,9 +21,9 @@ public enum TokenKind
     Op,
     /// <summary>End of a logical line.</summary>
     Newline,
-    /// <summary>Aumento del livello di indentazione.</summary>
+    /// <summary>The indentation level increases.</summary>
     Indent,
-    /// <summary>Riduzione del livello di indentazione.</summary>
+    /// <summary>The indentation level decreases.</summary>
     Dedent,
     /// <summary>End of source.</summary>
     EndOfFile,

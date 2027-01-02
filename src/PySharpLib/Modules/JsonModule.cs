@@ -10,7 +10,7 @@ using PySharpLib.Runtime;
 
 namespace PySharpLib.Modules;
 
-/// <summary>json.dumps/loads sull'object model PySharp (per twin e messaggi IoT Hub).</summary>
+/// <summary>json.dumps/loads over the PySharp object model (for IoT Hub twins and messages).</summary>
 public static class JsonModule
 {
     public static PyModule Create()

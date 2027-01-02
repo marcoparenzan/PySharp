@@ -35,7 +35,7 @@ public static class EnumModule
         d["IntFlag"] = IntFlagClass;
         d["Flag"] = FlagClass;
         d["auto"] = new PyBuiltinFunction("auto", (_, _, _) => new PyInstance(AutoClass));
-        d["unique"] = new PyBuiltinFunction("unique", (_, a, _) => a[0]); // decorator identità
+        d["unique"] = new PyBuiltinFunction("unique", (_, a, _) => a[0]); // identity decorator
         return m;
     }
 

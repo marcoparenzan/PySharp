@@ -36,7 +36,7 @@ public sealed class PyGenerator
     [ThreadStatic]
     private static PyGenerator? _current;
 
-    /// <summary>Il generatore in esecuzione sul thread corrente (per valutare yield).</summary>
+    /// <summary>The generator running on the current thread (to evaluate yield).</summary>
     public static PyGenerator? Current => _current;
 
     public string Name => _fn.Name;

@@ -816,7 +816,7 @@ public sealed class Parser
             {
                 kwArgs = ExpectName();
                 if (closing != ":" && MatchOp(":"))
-                    ParseTest(); // annotazione su **kwargs: parsata e ignorata
+                    ParseTest(); // annotation on **kwargs: parsed and ignored
                 MatchOp(",");
                 break;
             }
@@ -829,7 +829,7 @@ public sealed class Parser
                 if (starArgs.Length > 0 && closing != ":" && MatchOp(":"))
                 {
                     MatchOp("*"); // PEP 646: `*args: *Ts`
-                    ParseTest(); // annotazione su *args: parsata e ignorata
+                    ParseTest(); // annotation on *args: parsed and ignored
                 }
                 if (!MatchOp(","))
                     break;
