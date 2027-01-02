@@ -75,4 +75,14 @@ public class ModernLibrarySupportTests
 
             print(E(a=1))
             """));
+    [Fact]
+    public void A_renamed_class_prints_its_new_name()
+        => Assert.Equal("Y\nY\n<class 'Y'>", Run("""
+            class X:
+                pass
+            X.__name__ = "Y"
+            print(X.__name__)
+            print(X().__class__.__name__)
+            print(str(X).replace("__main__.", ""))
+            """));
 }

@@ -3822,6 +3822,8 @@ public sealed partial class Interp
             }
             case PyClass cls:
                 cls.Dict[name] = value;
+                if (name == "__name__" && value is string renamed)
+                    cls.Name = renamed;
                 return;
             case PyModule module:
                 module.Dict[name] = value;

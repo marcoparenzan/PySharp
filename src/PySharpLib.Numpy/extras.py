@@ -473,3 +473,54 @@ def svd(a, full_matrices=True, compute_uv=True, hermitian=False):
 
 
 np.linalg.eigh, np.linalg.eigvalsh, np.linalg.svd = eigh, eigvalsh, svd
+
+
+def delete(arr, obj, axis=None):
+    arr = np.asarray(arr)
+    if axis is None:
+        arr, axis = arr.flatten(), 0
+    axis = axis + arr.ndim if axis < 0 else axis
+    n = arr.shape[axis]
+    if isinstance(obj, slice):
+        removed = range(*obj.indices(n))
+    else:
+        index = np.asarray(obj)
+        if index.dtype.kind == 'b':
+            if index.size != n:
+                raise ValueError(f'boolean mask of size {index.size} does not match the axis of size {n}')
+            removed = [i for i, flag in enumerate(index.flatten().tolist()) if flag]
+        elif index.size and index.dtype.kind not in 'iu':
+            raise IndexError('arrays used as indices must be of integer (or boolean) type')
+        else:
+            removed = []
+            for i in index.flatten().tolist():
+                if not -n <= i < n:
+                    raise IndexError(f'index {i} is out of bounds for axis {axis} with size {n}')
+                removed.append(i + n if i < 0 else i)
+    removed = set(removed)
+    keep = np.array([i for i in range(n) if i not in removed], dtype=int)
+    return arr[(slice(None),) * axis + (keep,)]
+
+
+class _RClass:
+    """np.r_[...]: slices and values joined along the first axis (the string directives are not supported)."""
+
+    def __getitem__(self, key):
+        parts = []
+        for item in (key if isinstance(key, tuple) else (key,)):
+            if isinstance(item, str):
+                raise NotImplementedError('np.r_ with a string directive')
+            if isinstance(item, slice):
+                start = 0 if item.start is None else item.start
+                step = 1 if item.step is None else item.step
+                if isinstance(step, complex):
+                    parts.append(np.linspace(start, item.stop, int(abs(step))))
+                else:
+                    parts.append(np.arange(start, item.stop, step))
+            else:
+                parts.append(np.atleast_1d(np.asarray(item)))
+        return np.concatenate(parts)
+
+
+np.delete = delete
+np.r_ = _RClass()

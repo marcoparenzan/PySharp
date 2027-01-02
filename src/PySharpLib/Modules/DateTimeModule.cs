@@ -225,6 +225,7 @@ public static class DateTimeModule
         Add("__repr__", (_, a, _) => $"datetime.date({Value(a[0]).Year}, {Value(a[0]).Month}, {Value(a[0]).Day})");
         Add("strftime", (_, a, _) => Strftime(Value(a[0]), (string)a[1]));
         Add("weekday", (_, a, _) => new BigInteger(((int)Value(a[0]).DayOfWeek + 6) % 7));
+        Add("timetuple", (_, a, _) => TimeModule.DateToStructTime(Value(a[0])));
         Add("isoweekday", (_, a, _) => new BigInteger(((int)Value(a[0]).DayOfWeek + 6) % 7 + 1));
         Add("today", (_, _, _) => MakeDate(DateTime.Today));
         Add("replace", (_, a, kwargs) =>
@@ -402,6 +403,7 @@ public static class DateTimeModule
             inst.Dict["tzinfo"] = (object?)tz ?? PyNone.Instance;
             return inst;
         });
+        Add("strptime", (_, a, _) => Strptime((string)a[0], (string)a[1]));
         Add("utcfromtimestamp", (_, a, _) =>
             MakeDateTime(DateTime.SpecifyKind(
                 new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddSeconds(PyOps.AsDouble(a[0])),
@@ -423,6 +425,7 @@ public static class DateTimeModule
         Add("strftime", (_, a, _) => Strftime(Value(a[0]), (string)a[1]));
         Add("timestamp", (_, a, _) => (Value(a[0]) - new DateTime(1970, 1, 1)).TotalSeconds);
         Add("weekday", (_, a, _) => new BigInteger(((int)Value(a[0]).DayOfWeek + 6) % 7));
+        Add("timetuple", (_, a, _) => TimeModule.DateToStructTime(Value(a[0])));
         Add("replace", (_, a, kwargs) =>
         {
             var dt = Value(a[0]);
@@ -460,6 +463,119 @@ public static class DateTimeModule
         cls.Dict["max"] = max;
 
         return cls;
+    }
+
+    /// <summary>datetime.strptime, as CPython's `_strptime`: the format becomes a regular expression, so numbers
+    /// may have one digit (`%m` reads "3") and text is matched without regard to case.</summary>
+    private static PyInstance Strptime(string value, string format)
+    {
+        var english = CultureInfo.InvariantCulture.DateTimeFormat;
+        static string Names(IEnumerable<string> names) => string.Join("|", names.Where(n => n.Length > 0).OrderByDescending(n => n.Length));
+        var pattern = new System.Text.StringBuilder("^");
+        var seen = new HashSet<char>();
+        for (int i = 0; i < format.Length; i++)
+        {
+            char c = format[i];
+            if (char.IsWhiteSpace(c))
+            {
+                while (i + 1 < format.Length && char.IsWhiteSpace(format[i + 1]))
+                    i++;
+                pattern.Append(@"\s+");
+                continue;
+            }
+            if (c != '%')
+            {
+                pattern.Append(System.Text.RegularExpressions.Regex.Escape(c.ToString()));
+                continue;
+            }
+            if (++i == format.Length)
+                throw PyErr.ValueError($"stray % in format '{format}'");
+            char d = format[i];
+            if (d == '%')
+            {
+                pattern.Append('%');
+                continue;
+            }
+            string part = d switch
+            {
+                'Y' => @"\d{4}",
+                'y' => @"\d{2}",
+                'm' => "1[0-2]|0[1-9]|[1-9]",
+                'd' => @"3[01]|[12]\d|0[1-9]|[1-9]",
+                'H' => @"2[0-3]|[01]\d|\d",
+                'I' => "1[0-2]|0[1-9]|[1-9]",
+                'M' => @"[0-5]\d|\d",
+                'S' => @"6[01]|[0-5]\d|\d",
+                'f' => @"\d{1,6}",
+                'j' => @"36[0-6]|3[0-5]\d|[12]\d\d|0[1-9]\d|00[1-9]|[1-9]\d|0[1-9]|[1-9]",
+                'p' => "am|pm",
+                'a' => Names(english.AbbreviatedDayNames),
+                'A' => Names(english.DayNames),
+                'b' => Names(english.AbbreviatedMonthNames),
+                'B' => Names(english.MonthNames),
+                'z' => @"Z|[+-]\d\d:?[0-5]\d(?::?[0-5]\d)?",
+                _ => throw PyErr.ValueError($"'{d}' is a bad directive in format '{format}'"),
+            };
+            if (!seen.Add(d))
+                throw PyErr.ValueError($"the directive '%{d}' is repeated in format '{format}'");
+            pattern.Append("(?<").Append(char.IsUpper(d) ? "U" : "l").Append(d).Append('>').Append(part).Append(')');
+        }
+        var match = System.Text.RegularExpressions.Regex.Match(value, pattern.ToString(),
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+        if (!match.Success)
+            throw PyErr.ValueError($"time data '{value}' does not match format '{format}'");
+        if (match.Length != value.Length)
+            throw PyErr.ValueError($"unconverted data remains: {value[match.Length..]}");
+
+        // group names tell the case apart: the regular expression ignores it in names too
+        string? Text(char d) => seen.Contains(d) ? match.Groups[(char.IsUpper(d) ? "U" : "l") + d].Value : null;
+        int Number(char d, int missing) => Text(d) is { } s ? int.Parse(s, CultureInfo.InvariantCulture) : missing;
+        int MonthOf(string[] names, string s) => Array.FindIndex(names, n => n.Equals(s, StringComparison.OrdinalIgnoreCase)) + 1;
+
+        int year = Number('Y', 1900);
+        if (Text('y') is { } two)
+            year = int.Parse(two, CultureInfo.InvariantCulture) is var y && y <= 68 ? 2000 + y : 1900 + y;
+        int month = Number('m', 1);
+        if (Text('b') is { } abbreviated) month = MonthOf(english.AbbreviatedMonthNames, abbreviated);
+        if (Text('B') is { } full) month = MonthOf(english.MonthNames, full);
+        int hour = Number('H', 0);
+        if (Text('I') is not null)
+        {
+            hour = Number('I', 0) % 12;
+            if (Text('p') is { } half && half.Equals("pm", StringComparison.OrdinalIgnoreCase))
+                hour += 12;
+        }
+        long microseconds = Text('f') is { } f ? long.Parse(f.PadRight(6, '0'), CultureInfo.InvariantCulture) : 0;
+        DateTime result;
+        try
+        {
+            result = Text('j') is not null
+                ? new DateTime(year, 1, 1).AddDays(Number('j', 1) - 1)
+                : new DateTime(year, month, Number('d', 1));
+            result = result.Add(new TimeSpan(hour, Number('M', 0), Number('S', 0))).AddTicks(microseconds * 10);
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            throw PyErr.ValueError("day is out of range for month");
+        }
+        var parsed = MakeDateTime(result);
+        if (Text('z') is { } zone)
+        {
+            var offset = TimeSpan.Zero;
+            if (!zone.Equals("Z", StringComparison.OrdinalIgnoreCase))
+            {
+                var digits = zone[1..].Replace(":", "");
+                offset = new TimeSpan(int.Parse(digits[..2], CultureInfo.InvariantCulture), int.Parse(digits[2..4], CultureInfo.InvariantCulture),
+                    digits.Length > 4 ? int.Parse(digits[4..6], CultureInfo.InvariantCulture) : 0);
+                if (zone[0] == '-')
+                    offset = -offset;
+            }
+            var tz = MakeTimeZoneFor(TimeZoneClass);
+            tz.Dict["__offset__"] = offset;
+            tz.Dict["__name__"] = PyNone.Instance;
+            parsed.Dict["tzinfo"] = tz;
+        }
+        return parsed;
     }
 
     public static PyInstance MakeDateTime(DateTime dt)

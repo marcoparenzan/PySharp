@@ -97,6 +97,16 @@ public static class TypeMethods
                 case "start": value = sl.Start; return true;
                 case "stop": value = sl.Stop; return true;
                 case "step": value = sl.Step; return true;
+                case "indices":
+                    value = new PyBuiltinFunction("slice.indices", (_, a, _) =>
+                    {
+                        var length = (BigInteger)a[0];
+                        if (length < 0)
+                            throw PyErr.ValueError("length should not be negative");
+                        var (start, stop, step, _) = sl.Indices((int)BigInteger.Min(length, int.MaxValue));
+                        return new PyTuple(new object[] { new BigInteger(start), new BigInteger(stop), new BigInteger(step) });
+                    });
+                    return true;
             }
         }
         if (obj is PyRange r)

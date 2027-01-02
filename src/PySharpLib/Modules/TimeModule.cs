@@ -165,7 +165,7 @@ public static class TimeModule
         return cls;
     }
 
-    private static PyInstance DateToStructTime(DateTime dt)
+    internal static PyInstance DateToStructTime(DateTime dt)
     {
         var values = new object[]
         {

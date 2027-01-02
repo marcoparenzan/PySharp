@@ -4,6 +4,13 @@ Versions follow the development milestones. Dates are completion dates.
 
 ---
 
+## Unreleased — gaps found by the time series course
+
+- `PySharp.Interpreter` 2.6.1-net11-preview.16, `PySharp.Numpy` 2.5.1-net11-preview.13, `PySharp.Matplotlib` 2.5.1-net11-preview.12.
+- `np.r_`, `np.delete`, `datetime.strptime` (CPython's rules), `datetime.timetuple`, `slice.indices`; `__name__` of a class can be assigned.
+- `plt.tight_layout()` works on figures that mix subplot grids (`NDSharp.Plot` 2.6.3-net11-preview.10).
+
+
 ## Unreleased — current FastAPI and anyio
 
 - `PySharp.Interpreter` 2.6.1-net11-preview.15, `pysharp` 2.5.1-net11-preview.21, kernel 0.1.1-net11-preview.19, `PySharp.Electromagnetics` 0.1.0-net11-preview.4.

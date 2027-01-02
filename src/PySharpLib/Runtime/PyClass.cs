@@ -8,7 +8,8 @@ namespace PySharpLib.Runtime;
 /// <summary>Python class (also for builtin types and exceptions).</summary>
 public sealed class PyClass
 {
-    public string Name { get; }
+    /// <summary>`__name__`: assignable, as in CPython (typing_extensions renames the TypedDict classes it builds).</summary>
+    public string Name { get; internal set; }
     public List<PyClass> Bases { get; }
     public PyDict Dict { get; } = new();
     /// <summary>MRO computed with C3 linearization (this included at the head).</summary>
