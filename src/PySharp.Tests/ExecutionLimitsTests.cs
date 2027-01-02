@@ -196,16 +196,17 @@ public sealed class ExecutionLimitsTests
         => Restricted().Run("import contextvars\ntype(contextvars.Token.MISSING)");
 
     [Theory]
-    [InlineData("x = []\nfor i in range(200000):\n    x = [x]\nrepr(x)")]
-    [InlineData("a = []\nb = []\nfor i in range(200000):\n    a = [a]\n    b = [b]\na == b")]
-    [InlineData("import json\nx = []\nfor i in range(200000):\n    x = [x]\njson.dumps(x)")]
-    [InlineData("import copy\nx = []\nfor i in range(200000):\n    x = [x]\ncopy.deepcopy(x)")]
-    [InlineData("x = ()\nfor i in range(200000):\n    x = (x,)\nd = {x: 1}")]
-    [InlineData("t = int\nfor i in range(200000):\n    t = (t,)\nisinstance(1, t)")]
+    [InlineData("x = []\nfor i in range(2000000):\n    x = [x]\nrepr(x)")]
+    [InlineData("a = []\nb = []\nfor i in range(2000000):\n    a = [a]\n    b = [b]\na == b")]
+    [InlineData("import json\nx = []\nfor i in range(2000000):\n    x = [x]\njson.dumps(x)")]
+    [InlineData("import copy\nx = []\nfor i in range(2000000):\n    x = [x]\ncopy.deepcopy(x)")]
+    [InlineData("x = ()\nfor i in range(2000000):\n    x = (x,)\nd = {x: 1}")]
+    [InlineData("t = int\nfor i in range(2000000):\n    t = (t,)\nisinstance(1, t)")]
     [InlineData("exec('x = ' + '(' * 100000 + '1' + ')' * 100000)")]
     public void DeepNestingRaisesInsteadOfEndingTheProcess(string code)
     {
-        // without any limit: a stack overflow would take the host with it
+        // without any limit: a stack overflow would take the host with it. The depth is far beyond what 64 MB of stack holds, however small the
+        // optimised frames are
         var error = Assert.Throws<PyRaise>(() => new PyEngine(TextWriter.Null).Run(code));
         Assert.Contains("RecursionError", error.Message);
     }
