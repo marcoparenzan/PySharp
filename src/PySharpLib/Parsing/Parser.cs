@@ -827,7 +827,10 @@ public sealed class Parser
                 seenStar = true;
                 starArgs = Cur.Kind == TokenKind.Name ? ExpectName() : "";
                 if (starArgs.Length > 0 && closing != ":" && MatchOp(":"))
+                {
+                    MatchOp("*"); // PEP 646: `*args: *Ts`
                     ParseTest(); // annotazione su *args: parsata e ignorata
+                }
                 if (!MatchOp(","))
                     break;
                 continue;
@@ -1217,7 +1220,8 @@ public sealed class Parser
         var t = Cur;
         var first = ParseSubscript();
         if (!Cur.Is(TokenKind.Op, ","))
-            return first;
+            // PEP 646: a lone `x[*ts]` means `x[(*ts,)]`
+            return first is StarExpr ? new TupleExpr(new List<Expr> { first }) { Line = t.Line, Col = t.Column } : first;
         var items = new List<Expr> { first };
         while (MatchOp(","))
         {
@@ -1232,6 +1236,8 @@ public sealed class Parser
     {
         var t = Cur;
         Expr? start = null, stop = null, step = null;
+        if (MatchOp("*")) // PEP 646: `tuple[*Ts]`, `Generic[T, *Ts]`
+            return new StarExpr(ParseTest()) { Line = t.Line, Col = t.Column };
         if (!Cur.Is(TokenKind.Op, ":"))
         {
             start = ParseTest();

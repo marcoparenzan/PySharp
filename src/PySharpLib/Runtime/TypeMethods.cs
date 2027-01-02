@@ -1671,14 +1671,26 @@ public static class BytesMethods
             result.AddRange(data[pos..]);
             return new PyBytes(result.ToArray());
         });
-        Add("strip", (_, a, _) =>
+        // strip/lstrip/rstrip([chars]): ASCII whitespace unless the bytes to drop are given
+        static PyBytes Strip(object[] a, bool left, bool right)
         {
             var data = B(a).Data;
+            var chars = a.Length > 1 ? a[1] switch
+            {
+                PyBytes b => b.Data,
+                PyByteArray b => b.Data.ToArray(),
+                PyNone => null,
+                _ => throw PyErr.TypeError($"a bytes-like object is required, not '{PyOps.TypeName(a[1])}'"),
+            } : null;
+            bool Drop(byte c) => chars is null ? IsWs(c) : Array.IndexOf(chars, c) >= 0;
             int start = 0, end = data.Length;
-            while (start < end && IsWs(data[start])) start++;
-            while (end > start && IsWs(data[end - 1])) end--;
+            while (left && start < end && Drop(data[start])) start++;
+            while (right && end > start && Drop(data[end - 1])) end--;
             return new PyBytes(data[start..end]);
-        });
+        }
+        Add("strip", (_, a, _) => Strip(a, true, true));
+        Add("lstrip", (_, a, _) => Strip(a, true, false));
+        Add("rstrip", (_, a, _) => Strip(a, false, true));
         Add("upper", (_, a, _) => new PyBytes(B(a).Data.Select(x => x is >= (byte)'a' and <= (byte)'z' ? (byte)(x - 32) : x).ToArray()));
         Add("lower", (_, a, _) => new PyBytes(B(a).Data.Select(x => x is >= (byte)'A' and <= (byte)'Z' ? (byte)(x + 32) : x).ToArray()));
         // Real bytes.count(sub[, start[, end]]) — non-overlapping occurrences. Found via real
@@ -1765,20 +1777,32 @@ public static class ByteArrayMethods
 
 /// <summary>type.__new__: the dynamic-class-creation path (`type.__new__(metaclass, name, bases,
 /// namespace)`), used by metaprogramming-heavy library code (e.g. pydantic/typing_extensions'
-/// TypedDict machinery) instead of the plain `type(name, bases, namespace)` 3-arg call. The
-/// metaclass argument is accepted but not used as an actual metaclass (PySharp already ignores
-/// custom metaclasses everywhere else — see ExecClassDef).</summary>
+/// TypedDict machinery) instead of the plain `type(name, bases, namespace)` 3-arg call. A real
+/// metaclass argument is remembered, so that classes derived from the result run it in their turn
+/// (`class E(TypedDict, total=False)` with typing_extensions' `_TypedDictMeta`).</summary>
 public static class TypeConstructorMethods
 {
     public static readonly Dictionary<string, PyBuiltinFunction> Table = new()
     {
         ["__new__"] = new PyBuiltinFunction("type.__new__", (_, a, _) =>
-            BuildClass((string)a[1], a[2], a.Length > 3 ? a[3] : PyNone.Instance)),
+        {
+            var cls = BuildClass((string)a[1], a[2], a.Length > 3 ? a[3] : PyNone.Instance);
+            var type = Interp.GetPseudoBaseClass("type");
+            if (a[0] is PyClass meta && meta != type && meta.IsSubclassOf(type))
+                cls.Metaclass = meta;
+            return cls;
+        }),
     };
 
     public static PyClass BuildClass(string name, object basesObj, object namespaceObj)
     {
-        var bases = basesObj is PyTuple bt ? bt.Items.OfType<PyClass>().ToList() : new List<PyClass>();
+        var bases = new List<PyClass>();
+        if (basesObj is PyTuple bt)
+            foreach (var b in bt.Items)
+                if (b is PyClass c)
+                    bases.Add(c);
+                else if (b is PyBuiltinFunction builtin) // `(dict,)`, `(Generic, dict)`
+                    bases.Add(Interp.GetPseudoBaseClass(builtin.Name));
         var cls = new PyClass(name, bases);
         if (namespaceObj is PyDict ns)
             foreach (var e in ns.Entries)

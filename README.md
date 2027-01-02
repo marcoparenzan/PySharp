@@ -16,10 +16,17 @@
 ## Electromagnetics module (2027-01-02, source)
 
 `import electromagnetics as em` gives `MathemaSharp.Electromagnetics` to Python scripts and notebooks
-(package `PySharp.Electromagnetics` 0.1.0-net11-preview.2, in `PySharp.JupyterSharp.Kernel` 0.1.1-net11-preview.17).
+(package `PySharp.Electromagnetics` 0.1.0-net11-preview.4, in `PySharp.JupyterSharp.Kernel` 0.1.1-net11-preview.19).
 Vectors are sequences of 3 numbers and come back as NumPy arrays; a point charge is `(q, x, y, z)`; fields can be called
 on one point or on an array of points. A Python function can be given where a field or another
-function is expected; it is evaluated at the points the computation asks for, so it must be pure.
+function is expected.
+
+## Python functions as .NET delegates (2027-01-02)
+
+A Python function, bound method, class or callable object can be passed where a .NET member takes a delegate
+(`Func<>`, `Action<>`, `Comparison<T>`, a named delegate): arguments and the result are converted, and an exception raised
+in Python reaches the script unchanged. The number of parameters chooses between overloads. `async` and generator
+functions are refused. A delegate called by .NET on several threads runs the interpreter without a global lock.
 
 ## Task cancellation counters (source branch)
 

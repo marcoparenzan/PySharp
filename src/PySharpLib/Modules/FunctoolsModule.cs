@@ -9,10 +9,27 @@ namespace PySharpLib.Modules;
 
 public static class FunctoolsModule
 {
-    public static PyModule Create()
+    /// <summary>`functools.cached_property`, as in CPython: a non-data descriptor that computes the
+    /// value once and stores it in the instance dictionary.</summary>
+    private const string CachedPropertySource =
+        "class cached_property:\n"
+        + "    def __init__(self, func):\n"
+        + "        self.func = func\n"
+        + "        self.attrname = func.__name__\n"
+        + "        self.__doc__ = func.__doc__\n"
+        + "    def __get__(self, instance, owner=None):\n"
+        + "        if instance is None:\n"
+        + "            return self\n"
+        + "        cache = instance.__dict__\n"
+        + "        if self.attrname not in cache:\n"
+        + "            cache[self.attrname] = self.func(instance)\n"
+        + "        return cache[self.attrname]\n";
+
+    public static PyModule Create(Interpretation.Interp interp)
     {
         var m = new PyModule("functools");
         var d = m.Dict;
+        interp.RunModule(Parsing.Parser.Parse(CachedPropertySource), m);
 
         d["reduce"] = new PyBuiltinFunction("reduce", (interp, a, _) =>
         {

@@ -531,6 +531,9 @@ public static class PyOps
                 return new PyIterator(members.Values.Distinct().ToList().GetEnumerator());
             case ClrObject clr when ClrBinder.TryEnumerate(clr) is { } items:
                 return new PyIterator(items.GetEnumerator());
+            case PyClass cls when cls.Dict.ContainsKey(Modules.GenericAliasModule.TypeVarTupleMarker):
+                // `*Ts` inside a subscript (PEP 646): unpacks to one item, the variable itself
+                return new PyIterator(new[] { (object)cls }.AsEnumerable().GetEnumerator());
             default:
                 throw PyErr.TypeError($"'{TypeName(o)}' object is not iterable");
         }

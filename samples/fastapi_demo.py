@@ -15,8 +15,8 @@
 # stubbed or reimplemented, this is the actual PyPI package.
 #
 # Prerequisite (from the repo root, so ./site-packages matches where `run` looks for it):
-#   pysharp install fastapi==0.99.1
-#   pysharp install starlette==0.27.0
+#   pysharp install fastapi==0.125.0
+#   pysharp install starlette==0.50.0
 #   pysharp install pydantic==1.10.13
 #   pysharp install typing_extensions
 #   pysharp install anyio

@@ -3078,3 +3078,20 @@ fastapi/starlette/pydantic/httpx packages (not mocks) — no regression from the
 in between. Genuinely remaining, intentionally out of scope: `except*` syntax (PEP 654), the
 nested-import `locals()`/`globals()` scoping edge case, hot-reload-on-file-change for
 `asgi_server.py`. None of these block scenario 2's "done" status.
+
+## Phase 5 — current releases (2027-01-02)
+
+The fixture moved to `fastapi==0.125.0` and `starlette==0.50.0`, with the current `anyio` (4.17.0) and
+`pydantic==1.10.13`. FastAPI 0.125.0 is the last release whose requirements accept pydantic 1; the limit
+of this plan (no pydantic 2) is unchanged.
+
+What was missing, in the order the tests found it:
+
+1. PEP 646 syntax (`*PosArgsT` in `anyio`), and unpacking a `TypeVarTuple`.
+2. `typing._eval_type` on `list["SchemaOrBool"]` (FastAPI's OpenAPI models).
+3. The metaclass of `typing_extensions.TypedDict`: remembered by `type.__new__`, given the class keywords, `__call__ = dict`.
+4. `functools.cached_property`, `inspect.unwrap`, `bytes.lstrip`.
+
+Result: the `M16_FastApi` tests pass, including a `TestClient` request round trip. Not tried: a FastAPI
+application served over a real socket with the new versions, and features the tests do not use
+(dependencies with `yield`, web sockets, background tasks, file uploads).

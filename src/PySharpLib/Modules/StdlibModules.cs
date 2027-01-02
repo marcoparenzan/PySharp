@@ -57,7 +57,7 @@ public static class StdlibModules
         importer.RegisterBuiltin("types", _ => MiscModules.CreateTypes());
         importer.RegisterBuiltin("dataclasses", _ => MiscModules.CreateDataclasses());
         importer.RegisterBuiltin("copy", _ => MiscModules.CreateCopy());
-        importer.RegisterBuiltin("functools", _ => FunctoolsModule.Create());
+        importer.RegisterBuiltin("functools", interp => FunctoolsModule.Create(interp));
         importer.RegisterBuiltin("operator", _ => OperatorModule.Create());
         importer.RegisterBuiltin("struct", _ => StructModule.Create());
         importer.RegisterBuiltin("hashlib", _ => CryptoModules.CreateHashlib());

@@ -3,7 +3,7 @@
   <ItemGroup>
     <ProjectReference Include="..\PySharpLib\PySharpLib.csproj" />
     <ProjectReference Include="..\PySharpLib.Numpy\PySharpLib.Numpy.csproj" />
-    <PackageReference Include="MathemaSharp.Electromagnetics" Version="0.1.0-net11-preview.3" />
+    <PackageReference Include="MathemaSharp.Electromagnetics" Version="0.1.0-net11-preview.4" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="electromagnetics.py" LogicalName="electromagnetics.py" />
@@ -13,7 +13,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <PackageId>PySharp.Electromagnetics</PackageId>
-    <Version>0.1.0-net11-preview.2</Version>
+    <Version>0.1.0-net11-preview.4</Version>
     <Authors>Marco Parenzan</Authors>
     <Description>PySharp's electromagnetics module over MathemaSharp.Electromagnetics.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>

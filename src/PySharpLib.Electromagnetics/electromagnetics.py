@@ -5,15 +5,14 @@ em.Electrostatics.BallField(q, radius, r). Vectors are sequences of 3 numbers an
 charge is (q, x, y, z). Where a number is expected an array can be given, and an array comes back.
 
 Where the library expects a field or another function, a Python function can be given: a field takes (x, y, z) and a
-time dependent one (x, y, z, t), and returns one number or a vector; a function of numbers takes those numbers. The
-library cannot call it back, so it is evaluated at the points the computation asks for and the computation is repeated.
+time dependent one (x, y, z, t), and returns one number or a vector; a function of numbers takes those numbers.
 """
 import clr
 import numpy as np
 
 clr.AddReference("MathemaSharp.Electromagnetics")
 
-from MathemaSharp.Electromagnetics import Bridge, Sampled
+from MathemaSharp.Electromagnetics import Bridge
 
 
 class Object:
@@ -43,9 +42,22 @@ def _to_net(a):
         return [_to_net(x) for x in a]
     if isinstance(a, (bool, int, float, str)):
         return a
+    if callable(a) and not isinstance(a, _Class):
+        return Bridge.Function(_for_net(a))
     if hasattr(a, 'item'):          # a NumPy scalar
         return a.item()
     return a
+
+
+def _for_net(function):
+    """The function as the library calls it: a list of numbers in, a list of numbers out."""
+    def call(point):
+        v = function(*point)
+        if isinstance(v, (tuple, list)) or (isinstance(v, np.ndarray) and v.shape != ()):
+            return [float(x) for x in v]
+        return [float(v)]
+
+    return call
 
 
 def _from_net(x):
@@ -66,36 +78,6 @@ def _from_net(x):
     return Object(x)
 
 
-def _is_function(a):
-    return callable(a) and not isinstance(a, (Object, _Class))
-
-
-def _values(function, point):
-    v = function(*point)
-    if isinstance(v, (bool, int, float)):
-        return [float(v)]
-    return [float(x) for x in v]
-
-
-def _call(name, args):
-    sampled = [(Sampled(), a) for a in args if _is_function(a)]
-    if not sampled:
-        return Bridge.Call(name, [_to_net(a) for a in args])
-    stand_ins = iter(s for s, _ in sampled)
-    net = [next(stand_ins) if _is_function(a) else _to_net(a) for a in args]
-    for _ in range(5000):
-        result = Bridge.Call(name, net)
-        complete = True
-        for stand_in, function in sampled:
-            missing = stand_in.Missing()
-            if len(missing):
-                complete = False
-                stand_in.Add([_values(function, list(point)) for point in missing])
-        if complete:
-            return result
-    raise RuntimeError(name + ': the points asked of the function never settle')
-
-
 class _Class:
     def __init__(self, name):
         self._name = name
@@ -104,7 +86,7 @@ class _Class:
         full = self._name + '.' + method
 
         def call(*args):
-            return _from_net(_call(full, args))
+            return _from_net(Bridge.Call(full, [_to_net(a) for a in args]))
 
         return call
 
@@ -146,3 +128,6 @@ MagneticScalar = _Class('MagneticScalar')
 SurfaceCurrents = _Class('SurfaceCurrents')
 Machines = _Class('Machines')
 LagrangianMechanics = _Class('LagrangianMechanics')
+RadiationReaction = _Class('RadiationReaction')
+MovingMedia = _Class('MovingMedia')
+MagneticMultipoles = _Class('MagneticMultipoles')

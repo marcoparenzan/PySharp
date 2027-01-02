@@ -314,19 +314,17 @@ public static class MiscModules
             new PyBuiltinFunction("dataclass_transform.<locals>.decorator", (_, a2, _) => a2[0]));
         d["TypeVar"] = new PyBuiltinFunction("TypeVar", (_, a, _) => GenericAliasModule.MakeTypeVarLike((string)a[0]));
         d["ParamSpec"] = new PyBuiltinFunction("ParamSpec", (_, a, _) => GenericAliasModule.MakeTypeVarLike((string)a[0]));
-        d["TypeVarTuple"] = new PyBuiltinFunction("TypeVarTuple", (_, a, _) => GenericAliasModule.MakeTypeVarLike((string)a[0]));
+        d["TypeVarTuple"] = new PyBuiltinFunction("TypeVarTuple", (_, a, _) => GenericAliasModule.MakeTypeVarTuple((string)a[0]));
         d["NewType"] = new PyBuiltinFunction("NewType", (_, a, _) => a[1]);
         // Real CPython caches generic-alias construction with this; a passthrough is correct,
         // just uncached (no scenario here depends on the caching itself, only on the name existing
         // and behaving as a decorator).
         d["_tp_cache"] = new PyBuiltinFunction("_tp_cache", (_, a, _) => a[0]);
         // Real CPython resolves ForwardRef/string annotations against the given namespaces here.
-        // PySharp evaluates annotations eagerly already (not deferred strings), so by the time
-        // anything reaches _eval_type it's already a real object — a passthrough is correct for
-        // that case. A genuine ForwardRef built from a source string would need eval() to resolve,
-        // which PySharp's eval() doesn't support yet (raises NotImplementedError) — not attempted
-        // here since nothing has hit that path in a real run.
-        d["_eval_type"] = new PyBuiltinFunction("_eval_type", (_, a, _) => a[0]);
+        // PySharp evaluates annotations eagerly already (not deferred strings), so nothing is
+        // resolved; the one thing still done is what CPython does to built-in generics, whose
+        // string arguments (`list["Node"]`) stay plain strings until this call wraps them.
+        d["_eval_type"] = new PyBuiltinFunction("_eval_type", (_, a, _) => GenericAliasModule.WrapBuiltinForwardRefs(a[0]));
         // Real behavior (not a stub): merges __annotations__ across the whole MRO (base classes
         // first, so subclasses override), same as CPython. PySharp evaluates annotation
         // expressions eagerly already (see __annotations__ in Interp.cs), so there's no forward-ref

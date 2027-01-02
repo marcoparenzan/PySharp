@@ -71,6 +71,16 @@ public static class GenericAliasModule
     /// identity that doesn't exist.</summary>
     private const string TypeVarMarker = "__is_typevar__";
 
+    /// <summary>Marks a `TypeVarTuple`, which unlike the other two can be unpacked (PEP 646).</summary>
+    internal const string TypeVarTupleMarker = "__is_typevartuple__";
+
+    public static PyClass MakeTypeVarTuple(string name)
+    {
+        var cls = MakeTypeVarLike(name);
+        cls.Dict[TypeVarTupleMarker] = true;
+        return cls;
+    }
+
     public static PyClass MakeTypeVarLike(string name)
     {
         var cls = new PyClass(name, new List<PyClass>());
@@ -138,6 +148,29 @@ public static class GenericAliasModule
         inst.Dict["__forward_module__"] = PyNone.Instance;
         inst.Dict["__forward_is_class__"] = false;
         return inst;
+    }
+
+    /// <summary>What `typing._eval_type` does to PEP 585 aliases: `list["Node"]` keeps the string as
+    /// its argument (unlike `List["Node"]`), and gets a `ForwardRef` only here — at any depth, as in
+    /// `Optional[dict[str, "Node"]]`. pydantic v1 relies on it to resolve recursive models (found
+    /// via fastapi 0.125's `openapi/models.py`). Returns the same object when nothing changes.</summary>
+    public static object WrapBuiltinForwardRefs(object tp)
+    {
+        if (tp is not PyInstance alias || alias.Class != GenericAliasClass
+            || !alias.Dict.TryGet("__origin__", out var origin)
+            || !alias.Dict.TryGet("__args__", out var a) || a is not PyTuple args)
+            return tp;
+        bool builtin = origin is PyBuiltinFunction;
+        var newArgs = args.Items
+            .Select(x => builtin && x is string ? WrapForwardRef(x) : WrapBuiltinForwardRefs(x))
+            .ToArray();
+        if (newArgs.Zip(args.Items).All(p => ReferenceEquals(p.First, p.Second)))
+            return tp;
+        var copy = MakeAlias(origin, newArgs);
+        foreach (var key in alias.Dict.Keys.ToList())
+            if (key is string name && name != "__args__" && alias.Dict.TryGet(name, out var value))
+                copy.Dict[name] = value;
+        return copy;
     }
 
     /// <summary>

@@ -80,6 +80,24 @@ public static partial class InspectModule
         // this check, so Route treated the plain handler function as if it were already a raw ASGI
         // app, calling it with `(scope, receive, send)` instead of wrapping it via
         // `request_response()` to call it correctly with just `(request)`.
+        // inspect.unwrap: the end of the __wrapped__ chain, or the first object `stop` accepts
+        d["unwrap"] = new PyBuiltinFunction("unwrap", (interp, a, kw) =>
+        {
+            object? stop = a.Length > 1 ? a[1] : null;
+            if (kw is not null && kw.TryGetValue("stop", out var s))
+                stop = s;
+            object target = a[0];
+            var seen = new HashSet<object>(ReferenceEqualityComparer.Instance) { target };
+            while (interp.TryGetAttr(target, "__wrapped__", out var inner))
+            {
+                if (stop is not null and not PyNone && PyOps.Truthy(interp, interp.Call(stop, new[] { target })))
+                    break;
+                target = inner;
+                if (!seen.Add(target))
+                    throw PyErr.ValueError($"wrapper loop when unwrapping {PyOps.Repr(interp, a[0])}");
+            }
+            return target;
+        });
         d["isfunction"] = new PyBuiltinFunction("isfunction", (_, a, _) => a[0] is PyFunction);
         d["ismethod"] = new PyBuiltinFunction("ismethod", (_, a, _) => a[0] is PyBoundMethod);
         d["isclass"] = new PyBuiltinFunction("isclass", (_, a, _) => a[0] is PyClass);

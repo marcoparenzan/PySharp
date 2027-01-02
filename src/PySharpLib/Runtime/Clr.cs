@@ -150,6 +150,14 @@ public static class ClrMarshal
                 return true;
             }
 
+            // A Python function, method or other callable passed where a delegate is expected.
+            case var callable when typeof(Delegate).IsAssignableFrom(target) && ClrDelegates.IsCallable(callable):
+            {
+                var made = ClrDelegates.TryCreate(callable, target, out var function);
+                result = function;
+                return made;
+            }
+
             case bool b when target == typeof(bool):
                 result = b;
                 return true;

@@ -4,9 +4,21 @@ Versions follow the development milestones. Dates are completion dates.
 
 ---
 
+## Unreleased — current FastAPI and anyio
+
+- `PySharp.Interpreter` 2.6.1-net11-preview.15, `pysharp` 2.5.1-net11-preview.21, kernel 0.1.1-net11-preview.19, `PySharp.Electromagnetics` 0.1.0-net11-preview.4.
+- **FastAPI 0.125.0** (the last release that accepts pydantic 1) with Starlette 0.50.0 and the current anyio, up from 0.99.1 and 0.27.0. FastAPI 0.126 and later need pydantic 2, whose core is written in Rust: PySharp cannot run it.
+- **Language:** PEP 646, `tuple[*Ts]`, `x[a, *b]` and `*args: *Ts`; a `TypeVarTuple` can be unpacked.
+- **Classes:** `type.__new__` keeps a real metaclass, class keywords such as `total=False` reach it, and a metaclass with `__call__ = dict` is honoured (typing_extensions' `TypedDict`).
+- **Standard library:** `functools.cached_property`, `inspect.unwrap`, `bytes.lstrip` and `rstrip`, a `chars` argument for `bytes.strip` (it was ignored), `typing._eval_type` wraps the string arguments of `list[...]` and `dict[...]`.
+
+## Unreleased — Python functions as .NET delegates
+
+- `PySharp.Interpreter`: a Python callable passed where a delegate is expected is converted (P-26).
+
 ## Unreleased — electromagnetics module
 
-- New `PySharp.Electromagnetics` 0.1.0-net11-preview.2 (`electromagnetics`), registered in the notebook kernel 0.1.1-net11-preview.17.
+- New `PySharp.Electromagnetics` 0.1.0-net11-preview.3 (`electromagnetics`), registered in the notebook kernel 0.1.1-net11-preview.18.
 - Python functions can be passed as fields; `em.BoundaryValues.Relax` updates the grid in place.
 
 ## Unreleased — gaps found by the linear algebra course

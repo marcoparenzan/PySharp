@@ -473,10 +473,15 @@ public sealed partial class Interp
                 return await EvalSliceAsync(s, env, frame);
             case TupleExpr t:
             {
-                var parts = new object[t.Items.Count];
-                for (int i = 0; i < parts.Length; i++)
-                    parts[i] = await EvalIndexAsync(t.Items[i], env, frame);
-                return new PyTuple(parts);
+                var parts = new List<object>(t.Items.Count);
+                foreach (var item in t.Items)
+                {
+                    if (item is StarExpr star) // PEP 646
+                        parts.AddRange(PyOps.Iterate(this, await EvalAsync(star.Value, env, frame)));
+                    else
+                        parts.Add(await EvalIndexAsync(item, env, frame));
+                }
+                return new PyTuple(parts.ToArray());
             }
             default:
                 return await EvalAsync(index, env, frame);

@@ -603,7 +603,9 @@ public sealed partial class Interp
             namespaceDict["__module__"] = env.Module.Name;
             var basesTuple = new PyTuple(bases.Cast<object>().ToArray());
             object built = metaclass.TryLookup("__new__", out var newFn)
-                ? Call(newFn, new object[] { metaclass, c.Name, basesTuple, namespaceDict })
+                // class keywords (`total=False`) go to the metaclass too, as in CPython
+                ? Call(newFn, new object[] { metaclass, c.Name, basesTuple, namespaceDict },
+                    initSubclassKwargs.Count > 0 ? initSubclassKwargs : null)
                 : TypeConstructorMethods.BuildClass(c.Name, basesTuple, namespaceDict);
             cls = built as PyClass
                 ?? throw PyErr.TypeError($"metaclass.__new__() must return a class, not {PyOps.TypeName(built)}");
@@ -1730,7 +1732,10 @@ public sealed partial class Interp
         => index switch
         {
             SliceExpr s => EvalSlice(s, env),
-            TupleExpr t => new PyTuple(t.Items.Select(i => EvalIndex(i, env)).ToArray()),
+            // PEP 646: `x[a, *b]` unpacks into the tuple of subscripts
+            TupleExpr t => new PyTuple(t.Items.SelectMany(i => i is StarExpr s
+                ? PyOps.Iterate(this, Eval(s.Value, env))
+                : new[] { EvalIndex(i, env) }).ToArray()),
             _ => Eval(index, env),
         };
 
@@ -2177,6 +2182,11 @@ public sealed partial class Interp
             }
             return builtCls;
         }
+
+        // A metaclass whose `__call__` is a builtin (`__call__ = dict`, typing_extensions'
+        // TypedDict) replaces instantiation; builtins do not bind, so the class is not passed.
+        if (cls.Metaclass is { } mc && mc.TryLookup("__call__", out var metaCall) && metaCall is PyBuiltinFunction)
+            return Call(metaCall, args, kwargs);
 
         // Call to an enum class: member lookup by value
         if (cls.Dict.TryGet("__members__", out var membersObj) && membersObj is PyDict members)
