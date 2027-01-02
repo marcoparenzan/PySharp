@@ -1,0 +1,15 @@
+# Build and test only. The steps are in ScienceSharp/.github/workflows/suite-ci.yml.
+name: ci
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  ci:
+    uses: marcoparenzan/ScienceSharp/.github/workflows/suite-ci.yml@main
+    with:
+      solution: src/PySharp.slnx
